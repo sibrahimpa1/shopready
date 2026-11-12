@@ -132,6 +132,14 @@ await shot(page, "pilot-readout");
 await frame(page, 3);
 await page.locator("details summary", { hasText: "Table view" }).click();
 
+// Extra desktop pages
+await go("/learn/lesson/P1#P1-2");
+await shot(page, "lesson-page");
+await go("/instructor/safety");
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${OUT}/instructor-safety.png`, clip: { x: 0, y: 0, width: 1280, height: 440 } });
+console.log("✓ instructor-safety");
+
 // Offline: lessons keep working after the first visit
 await go("/learn/lesson/E2");
 await page.waitForTimeout(1500); // let the service worker cache
@@ -145,9 +153,62 @@ await ctx.setOffline(false);
 // Phone-sized learner home
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const p2 = await phone.newPage();
-await p2.goto(`${BASE}/learn`, { waitUntil: "networkidle" });
-await p2.screenshot({ path: `${OUT}/mobile-learner-home.png` });
-console.log("✓ mobile-learner-home");
+const m = (name: string) => p2.waitForTimeout(400).then(() => p2.screenshot({ path: `${OUT}/mobile-${name}.png` })).then(() => console.log(`✓ mobile-${name}`));
+const mgo = (u: string) => p2.goto(`${BASE}${u}`, { waitUntil: "networkidle" });
+async function mask(q: string) {
+  await p2.fill('input[aria-label="Your question"]', q);
+  await p2.click('button[aria-label="Send"]');
+  await p2.waitForFunction(() => !document.querySelector('[aria-label="Tutor is thinking"]'));
+  await p2.waitForTimeout(600);
+}
+await mgo("/learn");
+await m("learner-home");
+await mgo("/learn/ask");
+await m("tutor-empty");
+await mask("Why does a sink need a trap?");
+await m("tutor-answer");
+await mgo("/learn/ask");
+await mask("Can I use 12 gauge wire instead of 14 on the practice board?");
+await m("tutor-escalated");
+await mgo("/learn/ask");
+await mask("How do I connect the gas line to the stove?");
+await m("tutor-supervised");
+await mgo("/learn/practice/switch-loop");
+for (const [wire, label] of labels) {
+  await p2.locator(`circle[data-wire="${wire}"]`).click();
+  await p2.getByRole("button", { name: label, exact: true }).click();
+}
+await p2.locator("main").evaluate((el) => el.scrollTo(0, 0));
+await m("switch-loop-labelled");
+await p2.getByRole("button", { name: /Check my labels/ }).click();
+await p2.getByText(/of 8 correct/).waitFor();
+await p2.getByText(/of 8 correct/).scrollIntoViewIfNeeded();
+await m("switch-loop-checked");
+await mgo("/learn/practice/sink-drain");
+for (const part of ["Tailpiece", "S-trap bend", "90° elbow into wall"]) {
+  await p2.getByRole("button", { name: new RegExp(`^${part}`) }).click();
+}
+await p2.getByRole("button", { name: "Check my drain" }).click();
+await p2.getByText(/S-trap siphons/).waitFor();
+await p2.locator("main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+await m("sink-drain-checked");
+await mgo("/learn/lesson/E2#E2-3");
+await phone.setOffline(true);
+await p2.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+await p2.waitForTimeout(800);
+await m("offline-lesson");
+await phone.setOffline(false);
+
+// One wide image of four phone screens for the top of the README.
+const strip = ["learner-home", "tutor-answer", "switch-loop-checked", "sink-drain-checked"].map((n) => `${OUT}/mobile-${n}.png`);
+execFileSync("ffmpeg", [
+  "-y", "-loglevel", "error",
+  ...strip.flatMap((f) => ["-i", f]),
+  "-filter_complex",
+  strip.map((_, i) => `[${i}]scale=390:-1,pad=430:884:20:20:color=0xf4f5f7[p${i}]`).join(";") + ";" + strip.map((_, i) => `[p${i}]`).join("") + `hstack=inputs=${strip.length}`,
+  `${OUT}/phones.png`,
+]);
+console.log("✓ phones");
 
 await browser.close();
 

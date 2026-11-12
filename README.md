@@ -4,25 +4,100 @@
 
 ![ShopReady demo](docs/demo.gif)
 
+![The learner app on a phone: home, a cited answer, the switch-loop check and the sink-drain check](docs/screenshots/phones.png)
+
 > Pilot prototype. The lesson pages are sample material written for this demo and marked as reviewed by a fictional instructor. A pilot loads the academy's own approved handouts, slides and quizzes.
 
 ---
 
-## What it does
+## The learner app
 
-| | |
-|---|---|
-| ![Tutor answer](docs/screenshots/tutor-answer.png) | **Cited answers from approved pages only.** The tutor searches only pages an instructor approved and cites the page it used (`E2 · p.3`). Tapping the chip opens that page. |
-| ![Escalated](docs/screenshots/tutor-escalated.png) | **No approved source means no answer.** "How do I wire a three-way switch?" is covered only by a draft page. The tutor won't guess: the question goes to the instructor queue, and the learner gets the closest approved pages meanwhile. |
-| ![Supervised-only](docs/screenshots/tutor-supervised.png) | **Supervised-only, by a rule in code.** Live circuits, the panel, gas and hot work are stopped *before* retrieval or any model call. The guidance is written by instructors, and the instructor sees that the learner asked. |
-| ![Switch loop](docs/screenshots/practice-switch-loop.png) | **Electrical practice: label a switch loop.** The learner labels every conductor on the practice board: line, neutral, switch leg, re-identified line or bond. The check runs in code against an answer key taken from lesson E2, and each mistake is explained with its page. At the shop the learner can upload a photo of their own board. |
-| ![Sink drain](docs/screenshots/practice-sink-drain.png) | **Plumbing practice: build a sink drain.** The learner picks the fittings from strainer to wall. The check flags a missing trap, S-traps, flex drain, an unvented elbow, wrong order and double traps, each with its page. |
-| ![Instructor queue](docs/screenshots/instructor-queue.png) | **Instructor console.** The console shows the questions the tutor couldn't back up, the supervised-only asks and photos for review, with the closest page for each so the answer is quick. |
-| ![Materials](docs/screenshots/instructor-materials.png) | **Approve before the tutor can use it.** New material arrives as *pending* and is invisible to the tutor. Once the instructor approves it, the three-way question above gets a cited answer. Withdrawing a page removes it immediately. |
-| ![Pilot](docs/screenshots/pilot-readout.png) | **Pilot readout.** The same 8-question quiz runs before and after, and the pilot cohort is compared with the last intake (no tutor): normalised gain and effect size, plus live tutor usage. *Quiz scores are sample data.* |
-| ![Offline](docs/screenshots/offline-lesson.png) | **Works with weak shop signal.** A service worker caches the lessons and both practice tasks, JS included, so they stay interactive offline. Questions typed without signal are queued and sent on reconnect. |
+The learner app is built for a phone: big tap targets, one task per screen, and lessons that stay available without signal.
 
-<p align="center"><img src="docs/screenshots/mobile-learner-home.png" width="300" alt="Learner home on a phone"></p>
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/mobile-learner-home.png" alt="Learner home"></td>
+    <td width="25%"><img src="docs/screenshots/mobile-tutor-answer.png" alt="Cited answer"></td>
+    <td width="25%"><img src="docs/screenshots/mobile-tutor-escalated.png" alt="Sent to instructor"></td>
+    <td width="25%"><img src="docs/screenshots/mobile-tutor-supervised.png" alt="Supervised-only"></td>
+  </tr>
+  <tr>
+    <td><b>Home.</b> The next shop session, both practice tasks and the lessons, each showing how many pages are approved.</td>
+    <td><b>Cited answer.</b> The answer is quoted from an approved page, and the chip opens that page.</td>
+    <td><b>No approved source.</b> The tutor won't guess. The question goes to the instructor, and the learner gets the closest pages meanwhile.</td>
+    <td><b>Supervised-only.</b> Gas, live circuits, the panel and torches are stopped by a rule in code, before any model is called.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/mobile-switch-loop-labelled.png" alt="Switch loop labelled"></td>
+    <td><img src="docs/screenshots/mobile-switch-loop-checked.png" alt="Switch loop checked"></td>
+    <td><img src="docs/screenshots/mobile-sink-drain-checked.png" alt="Sink drain checked"></td>
+    <td><img src="docs/screenshots/mobile-offline-lesson.png" alt="Offline lesson"></td>
+  </tr>
+  <tr>
+    <td><b>Electrical practice.</b> The learner taps each conductor on the practice board and labels it: line, neutral, switch leg, re-identified line or bond.</td>
+    <td><b>Checked in code.</b> Answers are compared with a key taken from lesson E2. The classic mistake, a taped white called neutral, is explained with its page.</td>
+    <td><b>Plumbing practice.</b> The learner builds a sink drain from strainer to wall. An S-trap, a missing trap and an unvented elbow are flagged, each with its page.</td>
+    <td><b>No signal in the shop.</b> Lessons and both practice tasks keep working offline. Questions typed without signal are sent on reconnect.</td>
+  </tr>
+</table>
+
+## Approve, then the tutor can use it
+
+A page the instructor hasn't approved is invisible to the tutor. In this flow a learner asks about three-way switches, which only a draft page covers. The tutor escalates the question, the instructor approves the page, and the same question then gets a cited answer.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/tutor-escalated.png" alt="Before approval: escalated"></td>
+    <td width="33%"><img src="docs/screenshots/instructor-materials.png" alt="Instructor approves the page"></td>
+    <td width="33%"><img src="docs/screenshots/tutor-after-approval.png" alt="After approval: cited answer"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>1.</b> Only a draft covers it, so the question goes to the instructor</td>
+    <td align="center"><b>2.</b> The instructor reviews and approves page E2-6</td>
+    <td align="center"><b>3.</b> The same question now gets a cited answer</td>
+  </tr>
+</table>
+
+## Instructor console
+
+**Learner questions.** The queue shows every question the tutor couldn't back up, every supervised-only ask and every photo for review. Each comes with the closest approved page, so answering takes seconds.
+
+![Instructor queue](docs/screenshots/instructor-queue.png)
+
+**Approved materials.** New uploads arrive as *pending*. Approve makes a page available to the tutor, and Withdraw removes it immediately.
+
+![Approved materials](docs/screenshots/instructor-materials.png)
+
+**Supervised-only rules.** The rules that run before anything else are listed for instructors to read. Changing them is a reviewed code change, not a prompt edit.
+
+![Supervised-only rules](docs/screenshots/instructor-safety.png)
+
+## Pilot readout
+
+The same 8-question quiz runs before and after, and the pilot cohort is compared with the last intake, which had no tutor. The page shows normalised gain, effect size, per-topic results (with hover details and a table view) and live tutor usage. *The quiz scores here are sample data.*
+
+![Pilot readout](docs/screenshots/pilot-readout.png)
+
+## Desktop views
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/landing.png" alt="Landing page"></td>
+    <td width="50%"><img src="docs/screenshots/lesson-page.png" alt="Lesson page"></td>
+  </tr>
+  <tr>
+    <td align="center">Start page with the three demo views</td>
+    <td align="center">A lesson: every page shows who approved it and when</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tutor-supervised.png" alt="Tutor conversation"></td>
+    <td><img src="docs/screenshots/practice-switch-loop.png" alt="Switch loop result"></td>
+  </tr>
+  <tr>
+    <td align="center">One conversation: answer, escalation, supervised-only</td>
+    <td align="center">Switch-loop check: 7 of 8, with the fix and its page</td>
+  </tr>
+</table>
 
 ## How it maps to the brief
 

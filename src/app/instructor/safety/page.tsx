@@ -18,7 +18,7 @@ export default function SafetyRules() {
             </p>
             <p className="mt-2 text-sm text-slate-700">{r.guidance}</p>
             <p className="mt-3 text-xs text-slate-500">
-              Cites page {r.cite} · {r.patterns.length} trigger patterns
+              Cites page {r.cite} · {r.patterns.length} trigger pattern{r.patterns.length === 1 ? "" : "s"}
             </p>
             <details className="mt-2 text-xs text-slate-500">
               <summary className="cursor-pointer">Show patterns</summary>
