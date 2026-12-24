@@ -1,10 +1,10 @@
 /** Practice results. A phone may send them hours later, twice, or against a page that has changed since. */
 import { z } from "zod";
-import type { SkillId } from "@/content/skills";
+import { skillById, type SkillId } from "@/content/skills";
 import { all, get, run, tx, type Row } from "./db";
-import type { Attempt, AttemptKind } from "./mastery";
+import { estimateAll, type Attempt, type AttemptKind } from "./mastery";
 import { grade, pageFor, Work, type Grade } from "./practice";
-import { approvedPages } from "./store";
+import { approvedPages, Conflict, logEvent, userById } from "./store";
 
 export const SyncOp = z.object({
   id: z.uuid(),
@@ -57,7 +57,8 @@ export function saveAttempt(learnerId: string, op: SyncOp, now = Date.now()): Sy
     const at = new Date(Math.min(now, Date.parse(op.at))).toISOString();
     const g = grade(op.work);
     const page = approvedPages().find((p) => p.id === op.page);
-    const stale = !page || page.version !== op.version;
+    const ref = op.work.kind === "item" ? g.ref : op.work.kind;
+    const stale = !page || !stillGood(op.page, ref, op.version, page.version!);
     run(
       "INSERT INTO attempts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
       op.id, learnerId, g.skill, op.work.kind, g.ref, work, op.page, op.version, at, new Date(now).toISOString(),
@@ -65,6 +66,46 @@ export function saveAttempt(learnerId: string, op: SyncOp, now = Date.now()): Sy
     );
     if (!stale) return { id: op.id, status: "saved", grade: g };
     return { id: op.id, status: "stale", grade: g, note: page ? `Page ${op.page} changed since, so this one doesn't count.` : `Page ${op.page} was withdrawn, so this one doesn't count.` };
+  });
+}
+
+/** Work done on an older version counts when every review since said its question or task is still right. */
+function stillGood(page: string, ref: string, done: number, live: number): boolean {
+  if (done > live) return false;
+  const reviews = all("SELECT version, keep FROM practice_reviews WHERE page_id = ? AND ref = ?", page, ref);
+  if (reviews.length && reviews.reduce((a, b) => (Number(b.version) > Number(a.version) ? b : a)).keep !== 1) return false;
+  return done === live || (reviews.some((r) => r.version === live) && reviews.every((r) => Number(r.version) <= done || r.keep === 1));
+}
+
+/** An instructor saw it done, or not done. What they saw is written down either way. */
+export function shopCheck(id: string, learnerId: string, skill: SkillId, passed: boolean, seen: string, by: string, now = Date.now()): void {
+  tx(() => {
+    const before = get("SELECT learner_id, skill FROM attempts WHERE id = ?", id);
+    if (before) {
+      if (before.learner_id !== learnerId || before.skill !== skill) throw new Conflict("That id is taken.");
+      return;
+    }
+    const learner = userById(learnerId);
+    if (learner?.role !== "learner") throw new Conflict("That learner isn't on the list.");
+    const blocked = estimateAll(attemptsOf(learnerId), now)[skill].blockedBy;
+    if (passed && blocked.length) throw new Conflict(`First: ${blocked.map((s) => skillById(s)!.name.toLowerCase()).join(" and ")}.`);
+    const page = skillById(skill)!.page;
+    const version = approvedPages().find((p) => p.id === page)?.version ?? null;
+    const at = new Date(now).toISOString();
+    run("INSERT INTO attempts VALUES (?,?,?,'shop','shop',?,?,?,?,?,?,0,?,'counted',?)", id, learnerId, skill, JSON.stringify({ seen }), page, version, at, at, passed ? 1 : 0, seen, by);
+    logEvent(by, passed ? "shop_passed" : "shop_missed", `${skillById(skill)!.name}, ${learner.name}`);
+  });
+}
+
+/** Take a shop check back. Only the instructor who made it, and only the same day. */
+export function undoShopCheck(id: string, by: string, now = Date.now()): void {
+  tx(() => {
+    const r = get("SELECT * FROM attempts WHERE id = ? AND kind = 'shop' AND state <> 'void'", id);
+    if (!r) throw new Conflict("That check isn't there any more.");
+    if (r.by_name !== by) throw new Conflict(`Only ${r.by_name} can take this back.`);
+    if (now - Date.parse(r.at as string) > 86_400_000) throw new Conflict("It's too late to take this back. Record a new check instead.");
+    run("UPDATE attempts SET state = 'void' WHERE id = ?", id);
+    logEvent(by, "shop_undone", `${skillById(r.skill as string)!.name}, ${userById(r.learner_id as string)?.name}`);
   });
 }
 

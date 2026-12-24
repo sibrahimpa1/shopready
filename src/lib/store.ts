@@ -41,6 +41,14 @@ export function approvedPages(): LessonPage[] {
     WHERE v.status = 'approved' ORDER BY p.lesson_id, p.page`).map(toPage);
 }
 
+export function pageVersion(id: string, version: number): LessonPage | undefined {
+  const r = get("SELECT p.id, p.lesson_id, p.page, v.* FROM pages p JOIN page_versions v ON v.page_id = p.id WHERE p.id = ? AND v.version = ?", id, version);
+  return r && toPage(r);
+}
+/** Pages with a revision waiting next to the approved version. */
+export const draftedPages = () =>
+  all("SELECT page_id FROM page_versions v WHERE status = 'pending' AND EXISTS (SELECT 1 FROM page_versions x WHERE x.page_id = v.page_id AND x.status = 'approved')").map((r) => r.page_id as string);
+
 export const pageById = (id: string) => allPages().find((p) => p.id === id);
 
 /** Approve, withdraw or put back a page. A page that a supervised-only rule cites can't be withdrawn. */
@@ -50,10 +58,15 @@ export function setPageStatus(id: string, status: Exclude<PageStatus, "supersede
     if (!page) return undefined;
     if (page.status === "approved" && status !== "approved" && SAFETY_RULES.some((r) => r.cite === id))
       throw new Conflict(`${id} states a supervised-only rule, so it can't be withdrawn.`);
+    if (page.status === "approved" && status === "pending" && draftedPages().includes(id)) throw new Conflict("This page already has a draft waiting.");
     run(
       "UPDATE page_versions SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?",
       status, reviewer, new Date().toISOString().slice(0, 10), id, page.version!,
     );
+    if (status === "approved") {
+      // Back as it was: results and answers that rested on this very version hold again.
+      run("UPDATE attempts SET state = 'counted' WHERE state = 'stale' AND page_id = ? AND page_version = ? AND NOT EXISTS (SELECT 1 FROM practice_reviews r WHERE r.page_id = attempts.page_id AND r.version > attempts.page_version)", id, page.version!);
+    }
     logEvent(reviewer, `page_${status}`, id);
     return pageById(id);
   });
@@ -89,6 +102,7 @@ export interface Question {
   answer?: string;
   answeredBy?: string;
   answeredAt?: string;
+  correction?: { page: string; at: string; outcome: TutorOutcome }; // the page behind it changed since
 }
 
 const Q = "SELECT q.*, u.name AS learner FROM questions q JOIN users u ON u.id = q.learner_id";
@@ -105,6 +119,7 @@ const toQuestion = (r: Row): Question => ({
   answer: (r.answer as string) ?? undefined,
   answeredBy: (r.answered_by as string) ?? undefined,
   answeredAt: (r.answered_at as string) ?? undefined,
+  correction: r.correction ? JSON.parse(r.correction as string) : undefined,
 });
 
 export const questionById = (id: string) => {

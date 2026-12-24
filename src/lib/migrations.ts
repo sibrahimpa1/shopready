@@ -48,4 +48,26 @@ export const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX attempts_learner ON attempts(learner_id, at);
       CREATE INDEX attempts_page ON attempts(page_id, state);
     `),
+  (db) =>
+    db.exec(`
+      CREATE TABLE permits (
+        id TEXT PRIMARY KEY, learner_id TEXT NOT NULL REFERENCES users(id), task TEXT NOT NULL,
+        issued_by TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+        checklist TEXT NOT NULL, evidence TEXT NOT NULL,
+        revoked_at TEXT, revoked_by TEXT
+      );
+      CREATE INDEX permits_learner ON permits(learner_id, issued_at);
+      CREATE TABLE shop_sessions (
+        id TEXT PRIMARY KEY, held_on TEXT NOT NULL, setup TEXT NOT NULL, plan TEXT NOT NULL,
+        published_by TEXT NOT NULL, published_at TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('published','replaced','cancelled'))
+      );
+      CREATE UNIQUE INDEX one_session_a_day ON shop_sessions(held_on) WHERE state = 'published';
+      /* What the reviewer said about each question and task when a page changed. */
+      CREATE TABLE practice_reviews (
+        page_id TEXT NOT NULL, version INTEGER NOT NULL, ref TEXT NOT NULL, keep INTEGER NOT NULL, by_name TEXT NOT NULL,
+        PRIMARY KEY (page_id, version, ref)
+      );
+      ALTER TABLE questions ADD COLUMN correction TEXT;
+    `),
 ];
