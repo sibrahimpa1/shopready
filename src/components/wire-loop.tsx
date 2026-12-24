@@ -1,9 +1,11 @@
 "use client";
+import { Cable, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { build, gradeLoop, POINT_IDS, POINTS, slip, type Finding, type Point, type Step } from "@/lib/circuit";
 import { PageLink } from "./bits";
-import { Bench, Board } from "./board";
+import { Bench, Board, Verdict } from "./board";
 import { useLearner } from "./learner";
+import { CardHead } from "./ui";
 
 const DRAFT = "shopready.draft.loop";
 
@@ -78,12 +80,12 @@ export function WireLoop() {
             look={(p) => ({ tone: p === picked ? "picked" : flagged.has(p) ? "bad" : undefined })}
             onPoint={tap}
           />
-          <p className="mt-3 min-h-[22px] text-center text-sm font-medium" aria-live="polite">
+          <p className="mt-3 min-h-[22px] text-center font-semibold" aria-live="polite">
             {picked ? `${cap(POINTS[picked].name)} to …` : board.joints.length === 0 ? "Tap two points to join them" : ""}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(["W1", "W2"] as const).map((w) => (
-              <button key={w} aria-pressed={board.tape.includes(w)} onClick={() => add({ do: "tape", at: w })} className={`btn max-sm:px-2 max-sm:text-sm ${board.tape.includes(w) ? "bg-ink text-white hover:bg-ink" : ""}`}>
+              <button key={w} aria-pressed={board.tape.includes(w)} onClick={() => add({ do: "tape", at: w })} className={`btn max-sm:!px-2 max-sm:text-sm ${board.tape.includes(w) ? "btn-on" : ""}`}>
                 {board.tape.includes(w) ? "Taped" : "Tape white"}, {POINTS[w].box} box
               </button>
             ))}
@@ -92,9 +94,12 @@ export function WireLoop() {
       }
     >
       {danger && !checked && (
-        <div role="alert" className="settle mt-4 rounded bg-stop-soft p-4">
-          <p className="font-semibold text-stop">{danger.text}</p>
-          <p className="mt-2 flex items-center gap-4">
+        <div role="alert" className="settle mb-5 rounded bg-bad-soft p-4">
+          <p className="flex items-start gap-2 font-semibold text-bad">
+            <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>{danger.text}</span>
+          </p>
+          <p className="mt-3 flex items-center gap-2">
             <button onClick={undo} className="btn btn-small">
               Undo
             </button>
@@ -103,12 +108,12 @@ export function WireLoop() {
         </div>
       )}
       {checked && (
-        <div ref={resultRef} className="settle mt-4" role="status">
-          <p className={`text-lg font-semibold ${checked.pass ? "text-ok" : ""}`}>{checked.pass ? (checked.slips.length ? "It works. Next time, without the slip." : "It works") : `${checked.findings.length} to fix`}</p>
+        <div ref={resultRef} className="settle mb-5 scroll-mt-22" role="status">
+          <Verdict tone={checked.pass ? "good" : "warn"} title={checked.pass ? (checked.slips.length ? "It works. Next time, without the slip." : "It works") : `${checked.findings.length} to fix`} />
           <table className="mt-3 w-full text-left">
             <thead className="text-sm text-mute">
               <tr>
-                <th className="py-1 font-medium">Switch</th>
+                <th className="py-1.5 font-medium">Switch</th>
                 <th className="font-medium">Light</th>
                 <th className="font-medium">Lamp holder</th>
               </tr>
@@ -116,9 +121,11 @@ export function WireLoop() {
             <tbody>
               {(["off", "on"] as const).map((s) => (
                 <tr key={s} className="border-t border-line">
-                  <td className="py-2 font-semibold">{s === "off" ? "Off" : "On"}</td>
-                  <td>{checked[s].trips ? "Breaker trips" : checked[s].lit ? "On" : "Off"}</td>
-                  <td>{checked[s].trips ? "" : checked[s].holderLive ? "Live" : "Dead"}</td>
+                  <td className="py-2.5 font-semibold">{s === "off" ? "Off" : "On"}</td>
+                  <td>
+                    <span className={`badge ${checked[s].trips ? "bad" : checked[s].lit ? "warn" : ""}`}>{checked[s].trips ? "Breaker trips" : checked[s].lit ? "On" : "Off"}</span>
+                  </td>
+                  <td>{!checked[s].trips && <span className={`badge ${checked[s].holderLive ? "bad" : "good"}`}>{checked[s].holderLive ? "Live" : "Dead"}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -126,37 +133,38 @@ export function WireLoop() {
           <ul className="mt-4 grid gap-3">
             {[...checked.findings, ...(checked.pass ? checked.slips : [])].map((f, i) => (
               <li key={i}>
-                <span className={f.danger ? "font-semibold text-stop" : "font-semibold"}>{f.text}</span> <PageLink id={f.cite} />
+                <span className={f.danger ? "font-semibold text-bad" : "font-semibold"}>{f.text}</span> <PageLink id={f.cite} />
               </li>
             ))}
           </ul>
         </div>
       )}
-      <div className="mt-5 flex flex-wrap gap-2">
-        <button onClick={check} disabled={board.joints.length === 0 || !!checked} className="btn btn-go flex-1 sm:flex-none sm:px-8">
-          Check
-        </button>
-        <button onClick={undo} disabled={steps.length === 0} className="btn">
-          Undo
-        </button>
-        <button onClick={restart} disabled={steps.length === 0} className="btn">
-          Clear
-        </button>
-      </div>
+      <CardHead icon={<Cable size={13} />} title="Joints" note={board.joints.length || "None yet"} />
       {board.joints.length > 0 && (
-        <ol className="mt-6 divide-y divide-line border-y border-line">
+        <ol className="mt-3 grid gap-2">
           {board.joints.map(([a, b]) => (
-            <li key={`${a}${b}`} className="flex min-h-11 items-center justify-between gap-3 py-1">
-              <span>
+            <li key={`${a}${b}`} className="well flex min-h-11 items-center justify-between gap-3 py-1 pl-3.5 pr-1.5">
+              <span className="font-medium">
                 {cap(POINTS[a].name)} to {POINTS[b].name}
               </span>
-              <button onClick={() => add({ do: "part", a, b })} className="link min-h-8 text-sm" aria-label={`Remove ${POINTS[a].name} to ${POINTS[b].name}`}>
-                Remove
+              <button onClick={() => add({ do: "part", a, b })} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm text-mute hover:bg-[#f1eae2] hover:text-ink" aria-label={`Remove ${POINTS[a].name} to ${POINTS[b].name}`}>
+                <X size={16} aria-hidden="true" />
               </button>
             </li>
           ))}
         </ol>
       )}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button onClick={check} disabled={board.joints.length === 0 || !!checked} className="btn btn-go min-h-12 flex-1 sm:flex-none sm:px-10">
+          Check
+        </button>
+        <button onClick={undo} disabled={steps.length === 0} className="btn min-h-12">
+          Undo
+        </button>
+        <button onClick={restart} disabled={steps.length === 0} className="btn min-h-12">
+          Clear
+        </button>
+      </div>
     </Bench>
   );
 }

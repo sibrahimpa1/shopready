@@ -61,7 +61,9 @@ await shot("ask");
 const { page, go } = await app.open({ width: 1400, height: 1000 });
 await as(page, "j-alvarez");
 await go("/instructor");
+await page.screenshot({ path: `${OUT}/overview.png` });
 await page.getByRole("button", { name: /^Isla Fraser, Wire a switch loop:/ }).click();
+await page.getByRole("region", { name: "Board" }).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
 await page.mouse.move(0, 0);
 await page.screenshot({ path: `${OUT}/board.png` });
 await go("/instructor/session");
@@ -73,12 +75,13 @@ const text = page.getByLabel("Text");
 await text.fill((await text.inputValue()).replace("lets sewer gas into the building", "lets sewer gas into the room"));
 await page.getByRole("button", { name: "Save draft" }).click();
 await page.getByText(/to correct$/).waitFor();
+await page.evaluate(() => scrollTo(0, 0));
 await page.screenshot({ path: `${OUT}/review.png` });
 
 // ---- four phones side by side
 const strip = await app.browser.newPage({ viewport: { width: 1640, height: 884 } });
-const img = (n: string) => `<img width="390" height="844" src="data:image/png;base64,${readFileSync(`${OUT}/phone-${n}.png`).toString("base64")}">`;
-await strip.setContent(`<body style="margin:0;padding:20px;display:flex;gap:13px;background:#fff">${["today", "wire-loop", "fault", "ask"].map(img).join("")}</body>`);
+const img = (n: string) => `<img width="390" height="844" style="border-radius:32px;box-shadow:0 10px 40px rgb(60 35 15 / 0.18)" src="data:image/png;base64,${readFileSync(`${OUT}/phone-${n}.png`).toString("base64")}">`;
+await strip.setContent(`<body style="margin:0;padding:20px;display:flex;gap:13px;background:#f1e7db">${["today", "wire-loop", "fault", "ask"].map(img).join("")}</body>`);
 await strip.screenshot({ path: `${OUT}/phones.png` });
 if (!process.env.KEEP) for (const n of ["today", "wire-loop", "loop-checked", "fault", "drain", "ask"]) rmSync(`${OUT}/phone-${n}.png`);
 

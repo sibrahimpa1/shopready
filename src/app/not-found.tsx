@@ -1,11 +1,15 @@
+import { MapPinOff } from "lucide-react";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto max-w-xl px-2 py-16">
-      <div className="sheet p-8">
-        <h1 className="sign text-2xl">Nothing here</h1>
-        <Link href="/" className="btn mt-5">
+    <main className="mx-auto grid min-h-[70dvh] max-w-md content-center px-3">
+      <div className="card grid justify-items-center gap-4 px-6 py-10 text-center">
+        <span className="tile">
+          <MapPinOff size={20} aria-hidden="true" />
+        </span>
+        <h1>Nothing here</h1>
+        <Link href="/" className="btn btn-go">
           Back to the start
         </Link>
       </div>

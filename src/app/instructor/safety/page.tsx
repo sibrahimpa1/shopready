@@ -1,3 +1,5 @@
+import { BookOpen, History, PenLine, ShieldAlert } from "lucide-react";
+import { CardHead, PageHead } from "@/components/ui";
 import { RuleTester } from "@/components/rule-tester";
 import { aiEnabled } from "@/lib/ai";
 import { SAFETY_RULES } from "@/lib/safety";
@@ -29,42 +31,55 @@ export default async function Rules() {
   await requireRole("instructor");
   const log = listEvents(60).filter((e) => WHAT[e.type]);
   return (
-    <div className="grid items-start gap-2 md:gap-3 lg:grid-cols-[7fr_4fr]">
-      <section className="sheet p-5 md:p-7">
-        <h1 className="sign text-xl">Supervised-only</h1>
-        <RuleTester />
-        <ul className="mt-6 divide-y divide-line border-t border-line">
-          {SAFETY_RULES.map((r) => (
-            <li key={r.id} className="py-4">
-              <h2 className="font-semibold">{r.label}</h2>
-              <p className="mt-1">{r.guidance}</p>
-              <p className="mt-1 text-sm text-mute">Stated on page {r.cite}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="grid gap-2 md:gap-3">
-        <section className="sheet p-5 md:p-7">
-          <h2 className="sign text-xl">Answers</h2>
-          <p className="mt-2">{aiEnabled() ? "Written by the model from approved pages" : "Quoted from approved pages. Add an API key to have them written out."}</p>
-        </section>
-        <section className="sheet p-5 md:p-7">
-          <h2 className="sign text-xl">Log</h2>
-          {log.length === 0 ? (
-            <p className="mt-2 text-mute">Nothing yet</p>
-          ) : (
-            <ol className="mt-2 divide-y divide-line">
-              {log.map((e, i) => (
-                <li key={i} className="py-2">
-                  {userById(e.actor)?.name ?? e.actor} {WHAT[e.type]} {e.type !== "question_answered" && e.detail}
-                  <span className="block text-sm text-mute">{e.at.slice(0, 16).replace("T", " ")} UTC</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-        {demoSignIn() && <ResetDemo />}
+    <>
+      <PageHead title="Rules" note="Always stopped, whatever the wording" />
+      <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid gap-4 md:gap-5">
+          <RuleTester />
+          <ul className="grid gap-4 sm:grid-cols-2 md:gap-5 xl:grid-cols-3">
+            {SAFETY_RULES.map((r) => (
+              <li key={r.id} className="card pad flex flex-col">
+                <span className="tile !bg-bad-soft !text-bad">
+                  <ShieldAlert size={19} aria-hidden="true" />
+                </span>
+                <h2 className="mt-3.5 text-md">{r.label}</h2>
+                <p className="mb-4 mt-1 text-mute">{r.guidance}</p>
+                <p className="mt-auto">
+                  <span className="badge">
+                    <BookOpen size={13} aria-hidden="true" /> Page {r.cite}
+                  </span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="grid gap-4 md:gap-5">
+          <section className="card pad">
+            <CardHead icon={<PenLine size={13} />} title="Answers">
+              <span className={`badge ${aiEnabled() ? "good" : ""}`}>{aiEnabled() ? "Model" : "Quotes"}</span>
+            </CardHead>
+            <p className="mt-3 text-mute">{aiEnabled() ? "Written by the model from approved pages" : "Quoted from approved pages. Add an API key to have them written out."}</p>
+          </section>
+          <section className="card pad">
+            <CardHead icon={<History size={13} />} title="Log" />
+            {log.length === 0 ? (
+              <p className="py-6 text-center text-mute">Nothing yet</p>
+            ) : (
+              <ol className="mt-4 max-h-[440px] overflow-y-auto" tabIndex={0} aria-label="Log">
+                {log.map((e, i) => (
+                  <li key={i} className="relative pb-4 pl-6 last:pb-0">
+                    <span className="absolute left-[5px] top-[9px] h-full w-px bg-line" aria-hidden="true" />
+                    <span className="absolute left-0 top-[5px] h-[11px] w-[11px] rounded-full border-[3px] border-white bg-accent shadow-[0_0_0_1px_#f0c4a4]" aria-hidden="true" />
+                    <span className="font-semibold">{userById(e.actor)?.name ?? e.actor}</span> {WHAT[e.type]} {e.type !== "question_answered" && e.detail}
+                    <span className="block text-sm text-mute">{e.at.slice(0, 16).replace("T", " ")} UTC</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+          {demoSignIn() && <ResetDemo />}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

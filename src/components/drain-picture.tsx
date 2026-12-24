@@ -1,8 +1,8 @@
 "use client";
 import type { DrainRun } from "@/lib/drain";
 
-const PIPE = "#7d8083";
-const WATER = "#5b9be8";
+const PIPE = "#94877b";
+const WATER = "#38a3e0";
 
 interface Turtle {
   x: number;
@@ -44,7 +44,7 @@ export function DrainPicture({ parts, slope, run }: { parts: string[]; slope: st
   const wide = Math.max(360, at.x + 40);
   const tall = Math.max(300, at.y + 24);
   return (
-    <svg viewBox={`0 0 ${wide} ${tall}`} className="mx-auto block max-h-[420px] w-full rounded bg-steel" role="img" aria-label={parts.length ? `Sink drain with ${parts.length} parts` : "Sink with nothing under it yet"}>
+    <svg viewBox={`0 0 ${wide} ${tall}`} className="mx-auto block max-h-[420px] w-full rounded bg-[radial-gradient(90%_70%_at_50%_30%,#fffdfa,#f6eee5)] shadow-[inset_0_0_0_1px_#efe8e0]" role="img" aria-label={parts.length ? `Sink drain with ${parts.length} parts` : "Sink with nothing under it yet"}>
       <path d="M16 20h152v34a18 18 0 0 1-18 18H34a18 18 0 0 1-18-18z" fill="#fff" stroke={PIPE} strokeWidth="3" />
       <path d="M78 72h28v12H78z" fill={PIPE} />
       {drawn.map((p, i) => (
@@ -69,7 +69,7 @@ export function DrainPicture({ parts, slope, run }: { parts: string[]; slope: st
           })}
       {/* slip-joint nuts between parts */}
       {drawn.slice(0, -1).map((p, i) => (
-        <rect key={i} x={p.to.x - 13} y={p.to.y - 4} width="26" height="8" rx="2" fill="#55585b" />
+        <rect key={i} x={p.to.x - 13} y={p.to.y - 4} width="26" height="8" rx="2" fill="#665c55" />
       ))}
       {run?.leaks && drawn[0] && <path d={`M${drawn[0].to.x - 20} ${drawn[0].to.y + 12}q-6 10 0 14q6 -4 0 -14z`} fill={WATER} />}
     </svg>

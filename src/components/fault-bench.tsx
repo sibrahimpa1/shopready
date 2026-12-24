@@ -1,9 +1,12 @@
 "use client";
+import { Activity, Lightbulb } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { bestTest, judge, stillFits, type Diagnosis, type FaultModel, type Reading } from "@/lib/diagnose";
 import { pickFault } from "@/lib/practice";
 import { PageLink } from "./bits";
+import { Verdict } from "./board";
 import { useLearner } from "./learner";
+import { CardHead } from "./ui";
 
 type Kind = "loop-fault" | "drain-fault";
 
@@ -61,33 +64,46 @@ export function FaultPanel({ m, bench, describe, onHint }: { m: FaultModel; benc
 
   return (
     <>
-      <div ref={top} role="status">
+      <div ref={top} role="status" className="scroll-mt-22">
         {done && truth && (
-          <div className={`settle mt-5 rounded p-4 ${done.verdict === "proved" ? "bg-ok-soft" : done.verdict === "wrong" ? "bg-stop-soft" : "bg-pick"}`}>
-            <p className="text-lg font-semibold">{done.verdict === "proved" ? "Found and proved" : done.verdict === "wrong" ? `It was: ${truth.name.toLowerCase()}` : "Right, but not proved"}</p>
-            {done.verdict !== "proved" && done.left.length > 1 && <p className="mt-1">Your tests also fit: {done.left.filter((l) => l !== fault).map(name).join("; ").toLowerCase()}.</p>}
-            <p className="mt-2">
-              {truth.fix} <PageLink id={truth.cite} />
-            </p>
-            <p className="mt-2 text-sm">
-              {readings.length} {readings.length === 1 ? "test" : "tests"}. {done.par === readings.length && done.verdict === "proved" ? "That's the fewest it takes." : `It can be done in ${done.par}.`}
-            </p>
+          <div className="settle mb-6">
+            <Verdict tone={done.verdict === "proved" ? "good" : done.verdict === "wrong" ? "bad" : "warn"} title={done.verdict === "proved" ? "Found and proved" : done.verdict === "wrong" ? `It was: ${truth.name.toLowerCase()}` : "Right, but not proved"}>
+              {done.verdict !== "proved" && done.left.length > 1 && <p className="mt-2">Your tests also fit: {done.left.filter((l) => l !== fault).map(name).join("; ").toLowerCase()}.</p>}
+              <p className="mt-2">{truth.fix}</p>
+              <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <PageLink id={truth.cite} />
+                <span>
+                  {readings.length} {readings.length === 1 ? "test" : "tests"}. {done.par === readings.length && done.verdict === "proved" ? "That's the fewest it takes." : `It can be done in ${done.par}.`}
+                </span>
+              </p>
+            </Verdict>
           </div>
         )}
       </div>
 
-      <h2 className="mt-6 font-semibold">Tests</h2>
-      {readings.length === 0 ? (
-        <p className="mt-1 text-mute">None yet</p>
-      ) : (
-        <ol className="mt-2 divide-y divide-line border-y border-line">
+      <CardHead icon={<Activity size={13} />} title="Tests" note={readings.length === 0 ? "None yet" : readings.length}>
+        {!done && (
+          <button
+            onClick={() => {
+              const t = bench.hint();
+              if (t) onHint(t);
+              else setStuck(true);
+            }}
+            className="btn btn-small"
+          >
+            <Lightbulb size={15} aria-hidden="true" /> Suggest a test
+          </button>
+        )}
+      </CardHead>
+      {readings.length > 0 && (
+        <ol className="mt-3 grid gap-2">
           {readings.map((r, i) => (
-            <li key={r.test} className="py-2.5">
-              <span className="flex justify-between gap-4">
+            <li key={r.test} className="well settle px-3.5 py-2.5">
+              <span className="flex items-center justify-between gap-4">
                 <span>{describe(r.test)}</span>
-                <span className="shrink-0 font-semibold">{r.value}</span>
+                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-semibold shadow-[inset_0_0_0_1px_#efe8e0]">{r.value}</span>
               </span>
-              {done && <span className="block text-sm text-mute">{done.readings[i].ruledOut.length ? `Ruled out: ${done.readings[i].ruledOut.map(name).join("; ").toLowerCase()}` : "Ruled out nothing"}</span>}
+              {done && <span className="mt-1 block text-sm text-mute">{done.readings[i].ruledOut.length ? `Ruled out: ${done.readings[i].ruledOut.map(name).join("; ").toLowerCase()}` : "Ruled out nothing"}</span>}
             </li>
           ))}
         </ol>
@@ -100,42 +116,32 @@ export function FaultPanel({ m, bench, describe, onHint }: { m: FaultModel; benc
             setAnswer("");
             setStuck(false);
           }}
-          className="btn btn-go mt-6 px-8"
+          className="btn btn-go mt-6 min-h-12 px-8"
         >
           Another fault
         </button>
       ) : (
         <>
-          <button
-            onClick={() => {
-              const t = bench.hint();
-              if (t) onHint(t);
-              else setStuck(true);
-            }}
-            className="btn btn-small mt-3"
-          >
-            Suggest a test
-          </button>
-          {stuck && <p className="mt-2 text-sm">Your tests already point to one fault.</p>}
+          {stuck && <p className="mt-3 text-sm text-mute">Your tests already point to one fault.</p>}
           <form
-            className="mt-6"
+            className="mt-6 border-t border-line pt-5"
             onSubmit={(e) => {
               e.preventDefault();
               if (answer) bench.answer(answer);
             }}
           >
             <fieldset>
-              <legend className="font-semibold">What is wrong?</legend>
-              <div className="mt-2 grid gap-x-6 xl:grid-cols-2">
+              <legend className="text-md font-semibold">What is wrong?</legend>
+              <div className="mt-3 grid gap-2 xl:grid-cols-2">
                 {m.faults.map((f) => (
-                  <label key={f.id} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line py-1.5 hover:bg-steel">
-                    <input type="radio" name="fault" value={f.id} checked={answer === f.id} onChange={() => setAnswer(f.id)} className="h-5 w-5 shrink-0 accent-ink" />
+                  <label key={f.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-sm border px-3 py-2 font-medium leading-snug transition-colors ${answer === f.id ? "border-accent bg-soft" : "border-line hover:bg-well"}`}>
+                    <input type="radio" name="fault" value={f.id} checked={answer === f.id} onChange={() => setAnswer(f.id)} />
                     {f.name}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <button disabled={!answer} className="btn btn-go mt-5 w-full sm:w-auto sm:px-8">
+            <button disabled={!answer} className="btn btn-go mt-5 min-h-12 w-full sm:w-auto sm:px-10">
               Answer
             </button>
           </form>

@@ -1,35 +1,44 @@
 "use client";
+import { BookOpen, Check, Circle, Lock, RotateCcw, TrendingUp, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { State } from "@/lib/mastery";
 
 export const STATE_WORD: Record<State, string> = { locked: "Locked", new: "Not started", learning: "Learning", ready: "Ready", due: "Due again" };
 
-/** How full the square is tells the state; the colour only helps. */
-export function StateMark({ state, size = 20, title }: { state: State; size?: number; title?: string }) {
+/** For charts. "brand" is the accent gradient. */
+export const STATE_COLOUR: Record<State, string> = { ready: "brand", due: "#fbbf24", learning: "#f3b58c", new: "#e2d8cd", locked: "#efe8e0" };
+export const STATES: State[] = ["ready", "due", "learning", "new", "locked"];
+export const STATE_TONE: Record<State, string> = { locked: "", new: "", learning: "accent", ready: "good", due: "warn" };
+const LOOK: Record<State, { icon: LucideIcon; tile: string }> = {
+  ready: { icon: Check, tile: "bg-good-soft text-good" },
+  due: { icon: RotateCcw, tile: "bg-warn-soft text-warn" },
+  learning: { icon: TrendingUp, tile: "bg-soft text-accent-ink" },
+  new: { icon: Circle, tile: "bg-white text-[#94877b] shadow-[inset_0_0_0_1.5px_#dfd5ca]" },
+  locked: { icon: Lock, tile: "bg-[#f4efe9] text-[#a1958a]" },
+};
+
+/** The sign inside the tile tells the state; the colour only helps. */
+export function StateMark({ state, size = 28, title }: { state: State; size?: number; title?: string }) {
+  const { icon: Icon, tile } = LOOK[state];
   return (
-    <svg viewBox="0 0 20 20" width={size} height={size} {...(title === "" ? { "aria-hidden": true } : { role: "img", "aria-label": title ?? STATE_WORD[state] })} className="shrink-0">
-      {state === "locked" ? (
-        <rect x="7" y="7" width="6" height="6" fill="#b4b6b3" />
-      ) : (
-        <>
-          {state === "learning" && <path d="M1 10h18v9H1z" fill="#17181a" />}
-          {state === "due" && <path d="M1 1h9v9h9v9H1z" fill="#17181a" />}
-          {state === "ready" && <path d="M1 1h18v18H1z" fill="#17181a" />}
-          <rect x="1.5" y="1.5" width="17" height="17" fill="none" stroke="#17181a" strokeWidth="1.5" />
-          {state === "ready" && <path d="m5.5 10.5 3 3 6-7" fill="none" stroke="#fff" strokeWidth="2.2" />}
-        </>
-      )}
-    </svg>
+    <span {...(title === "" ? { "aria-hidden": true } : { role: "img", "aria-label": title ?? STATE_WORD[state] })} className={`grid shrink-0 place-items-center ${tile}`} style={{ width: size, height: size, borderRadius: size * 0.32 }}>
+      <Icon size={size * 0.54} strokeWidth={state === "locked" || state === "new" ? 2 : 2.6} aria-hidden="true" />
+    </span>
   );
 }
+
+export const StateBadge = ({ state, children }: { state: State; children?: React.ReactNode }) => <span className={`badge ${STATE_TONE[state]}`}>{children ?? STATE_WORD[state]}</span>;
 
 /** A page an answer or a check rests on. */
 export function PageLink({ id, title }: { id: string; title?: string }) {
   return (
-    <Link href={`/learn/lesson/${id.split("-")[0]}#${id}`} className="link whitespace-nowrap text-sm">
-      Page {id}
-      {title && <span className="hidden whitespace-normal sm:inline">, {title}</span>}
+    <Link href={`/learn/lesson/${id.split("-")[0]}#${id}`} className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-line bg-white px-2.5 align-middle text-xs font-semibold text-accent-ink transition-colors hover:border-[#f3cfb6] hover:bg-soft">
+      <BookOpen size={13} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">
+        Page {id}
+        {title && <span className="hidden sm:inline">, {title}</span>}
+      </span>
     </Link>
   );
 }

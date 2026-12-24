@@ -1,76 +1,90 @@
 "use client";
+import { BookOpen, CalendarDays, ChevronDown, FileCheck2, Gauge, GraduationCap, House, Inbox, MessageCircleQuestionMark, ShieldAlert, ChartColumn, Zap, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { User } from "@/content/roster";
 import { signOut } from "@/lib/device";
+import { Avatar } from "./ui";
 
-const LEARN = [
-  { href: "/learn", label: "Today", also: [] as string[] },
-  { href: "/learn/practice", label: "Practice", also: [] },
-  { href: "/learn/ask", label: "Ask", also: [] },
-  { href: "/learn/pages", label: "Lessons", also: ["/learn/lesson"] },
+interface Place {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  also?: string[];
+}
+const LEARN: Place[] = [
+  { href: "/learn", label: "Today", icon: House },
+  { href: "/learn/practice", label: "Practice", icon: Wrench },
+  { href: "/learn/ask", label: "Ask", icon: MessageCircleQuestionMark },
+  { href: "/learn/pages", label: "Lessons", icon: BookOpen, also: ["/learn/lesson"] },
 ];
-const TEACH = [
-  { href: "/instructor", label: "Board", also: [] as string[] },
-  { href: "/instructor/session", label: "Session", also: [] },
-  { href: "/instructor/questions", label: "Questions", also: [] },
-  { href: "/instructor/materials", label: "Sources", also: [] },
-  { href: "/pilot", label: "Results", also: [] },
-  { href: "/instructor/safety", label: "Rules", also: [] },
+const TEACH: Place[] = [
+  { href: "/instructor", label: "Overview", icon: Gauge },
+  { href: "/instructor/session", label: "Session", icon: CalendarDays },
+  { href: "/instructor/questions", label: "Questions", icon: Inbox },
+  { href: "/instructor/materials", label: "Sources", icon: FileCheck2 },
+  { href: "/pilot", label: "Results", icon: ChartColumn },
+  { href: "/instructor/safety", label: "Rules", icon: ShieldAlert },
 ];
 
 const REPO = "https://github.com/sibrahimpa1/shopready";
 
-/** The places double as the page title: the one you are in is simply the big word. */
 export function Shell({ user, demo, status, badges = {}, children }: { user: User; demo: boolean; status?: React.ReactNode; badges?: Record<string, number>; children: React.ReactNode }) {
   const path = usePathname();
   const places = user.role === "instructor" ? TEACH : LEARN;
   const under = (base: string) => path === base || path.startsWith(`${base}/`);
-  const here =
-    places
-      .filter((p) => under(p.href) || p.also.some(under))
-      .sort((a, b) => b.href.length - a.href.length)[0] ?? places[0];
+  const here = places.filter((p) => under(p.href) || p.also?.some(under)).sort((a, b) => b.href.length - a.href.length)[0] ?? places[0];
   const items = places.map((p) => ({ ...p, on: p === here, n: badges[p.href] ?? 0 }));
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1440px] flex-col">
       <a href="#main" className="btn sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50">
         Skip to content
       </a>
-      <header className="mb-2 bg-go md:mb-3">
-        <div className="mx-auto flex w-full max-w-[1480px] items-center gap-4 px-4 py-2 md:items-baseline md:gap-7 md:px-6 md:py-3">
-        <Link href={places[0].href} className="flex shrink-0 items-center gap-1.5 text-sm font-semibold md:self-center" aria-label="ShopReady">
-          <Bolt /> <span className="hidden lg:inline">ShopReady</span>
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 h-10 bg-linear-to-b from-canvas to-transparent" aria-hidden="true" />
+      <header className="sticky top-2 z-30 mx-2 mt-2 flex items-center gap-3 rounded-lg border border-line bg-white/92 py-2 pl-2.5 pr-2 shadow-card backdrop-blur-lg md:top-3 md:mx-8 md:mt-3 lg:gap-6">
+        <Link href={places[0].href} className="flex shrink-0 items-center gap-2.5 rounded-sm" aria-label="ShopReady">
+          <Mark />
+          <span className="text-md font-bold tracking-[-0.03em] md:hidden lg:inline">ShopReady</span>
         </Link>
-        <span className="sign text-xl md:hidden">{here.label}</span>
-        <nav aria-label="Places" className="hidden items-baseline gap-6 md:flex">
-          {items.map((p) => (
-            <Link key={p.href} href={p.href} aria-current={p.on ? "page" : undefined} className={`sign ${p.on ? "text-2xl" : "text-lg hover:underline"}`}>
+        <nav aria-label="Places" className="mx-auto hidden items-center gap-0.5 md:flex">
+          {items.map(({ icon: Icon, ...p }) => (
+            <Link
+              key={p.href}
+              href={p.href}
+              aria-current={p.on ? "page" : undefined}
+              className={`flex min-h-10 items-center gap-2 rounded-full px-3 font-semibold transition-colors xl:px-4 ${p.on ? "bg-(image:--brand-text) text-white shadow-[0_8px_18px_-10px_#c2410c]" : "text-mute hover:bg-[#f6f0e9] hover:text-ink"}`}
+            >
+              <Icon size={17} strokeWidth={2.1} aria-hidden="true" className="max-xl:hidden" />
               {p.label}
-              <Count n={p.n} />
+              <Count n={p.n} on={p.on} />
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2 text-sm md:gap-4 md:self-center">
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
           {status}
           <Me user={user} demo={demo} />
         </div>
-        </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1480px] flex-1 px-2 pb-24 md:px-6 md:pb-8">
+      <main id="main" className="grid w-full flex-1 content-start gap-4 px-3 pb-32 pt-5 md:gap-5 md:px-8 md:pb-14 md:pt-7">
         {children}
       </main>
-      <nav aria-label="Places" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        {items.map((p) => (
+      <nav aria-label="Places" className="fixed inset-x-2 bottom-2 z-30 mb-[env(safe-area-inset-bottom)] flex justify-between rounded-[22px] border border-line bg-white/95 p-1.5 shadow-pop backdrop-blur-lg md:hidden">
+        {items.map(({ icon: Icon, ...p }) => (
           <Link
             key={p.href}
             href={p.href}
             aria-current={p.on ? "page" : undefined}
-            className={`flex min-h-14 flex-auto items-center justify-center whitespace-nowrap border-t-4 font-semibold ${places.length > 4 ? "text-xs" : "text-sm"} ${p.on ? "border-go text-ink" : "border-transparent text-mute"}`}
+            className={`relative flex min-h-[54px] min-w-0 ${items.length > 4 ? "flex-auto" : "flex-1"} flex-col items-center justify-center gap-1 rounded-[16px] px-1 text-xs font-semibold tracking-[-0.02em] ${p.on ? "bg-(image:--brand-text) text-white" : "text-mute"}`}
           >
+            <Icon size={19} strokeWidth={2.1} aria-hidden="true" />
             {p.label}
-            <Count n={p.n} />
+            {p.n > 0 && (
+              <span className="absolute right-[calc(50%-24px)] top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-xs font-bold leading-none text-white" aria-label={`${p.n} waiting`}>
+                {p.n}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
@@ -78,17 +92,17 @@ export function Shell({ user, demo, status, badges = {}, children }: { user: Use
   );
 }
 
-const Count = ({ n }: { n: number }) =>
+const Count = ({ n, on }: { n: number; on: boolean }) =>
   n > 0 ? (
-    <sup className="ml-1 font-sans text-xs font-semibold tabular-nums" aria-label={`${n} waiting`}>
+    <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums ${on ? "bg-white text-accent-ink" : "bg-soft text-accent-ink"}`} aria-label={`${n} waiting`}>
       {n}
-    </sup>
+    </span>
   ) : null;
 
-export const Bolt = () => (
-  <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
-    <path d="M14 1 5 13.5h6L9.3 23 19 10h-6.5z" fill="currentColor" />
-  </svg>
+export const Mark = () => (
+  <span className="coin !h-9 !w-9 !rounded-[11px]" aria-hidden="true">
+    <Zap size={19} fill="currentColor" strokeWidth={1.5} />
+  </span>
 );
 
 function Me({ user, demo }: { user: User; demo: boolean }) {
@@ -106,19 +120,23 @@ function Me({ user, demo }: { user: User; demo: boolean }) {
   }, []);
   return (
     <details ref={ref} className="relative">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap font-semibold [&::-webkit-details-marker]:hidden">
-        {user.name}
-        {demo && <span className="font-normal">· Demo<span className="hidden sm:inline"> data</span></span>}
-        <svg viewBox="0 0 10 6" className="h-1.5 w-2.5" aria-hidden="true">
-          <path d="M0 0h10L5 6z" fill="currentColor" />
-        </svg>
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 whitespace-nowrap rounded-full py-0.5 pl-0.5 pr-2.5 transition-colors hover:bg-[#f6f0e9] [&::-webkit-details-marker]:hidden">
+        <Avatar name={user.name} />
+        <span className="text-left leading-tight">
+          <span className="block text-sm font-semibold">{user.name}</span>
+          {demo && <span className="block text-xs text-mute">Demo data</span>}
+        </span>
+        <ChevronDown size={15} className="text-mute" aria-hidden="true" />
       </summary>
-      <div className="sheet absolute right-0 z-30 mt-1 grid w-56 gap-0.5 p-1.5 text-ink shadow-[0_6px_24px_rgb(23_24_26/0.35)]">
-        {demo && <p className="px-3 py-2 text-xs text-mute">Demo data. The people and pages are made up.</p>}
-        <a href={REPO} className="rounded-sm px-3 py-2.5 hover:bg-steel">
+      <div className="absolute right-0 z-30 mt-2 grid w-60 gap-0.5 rounded border border-line bg-white p-1.5 shadow-pop">
+        <p className="flex items-center gap-2 px-3 py-2 text-sm text-mute">
+          <GraduationCap size={16} aria-hidden="true" /> {user.role === "instructor" ? "Instructor" : "Learner"}
+        </p>
+        {demo && <p className="px-3 pb-2 text-xs text-mute">The people and pages are made up.</p>}
+        <a href={REPO} className="rounded-sm px-3 py-2.5 font-medium hover:bg-well">
           Code on GitHub
         </a>
-        <button onClick={() => signOut()} className="rounded-sm px-3 py-2.5 text-left hover:bg-steel">
+        <button onClick={() => signOut()} className="rounded-sm px-3 py-2.5 text-left font-medium hover:bg-well">
           {demo ? "Switch person" : "Sign out"}
         </button>
       </div>

@@ -21,6 +21,25 @@ export function cohort(now = Date.now()): Record<string, Estimates> {
   return Object.fromEntries(users().filter((u) => u.role === "learner").map((u) => [u.id, estimateAll(attempts.filter((a) => a.learnerId === u.id), now)]));
 }
 
+export function nextWeekday(now = Date.now()): string {
+  const d = new Date(now);
+  do d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() % 6 === 0);
+  return d.toISOString().slice(0, 10);
+}
+
+/** How many skills were ready at the end of each of the last days, today last. */
+export function readyOver(days: number, now = Date.now()): { at: string; ready: number }[] {
+  const attempts = allAttempts();
+  const learners = users().filter((u) => u.role === "learner").map((u) => attempts.filter((a) => a.learnerId === u.id));
+  return Array.from({ length: days }, (_, i) => {
+    const t = now - (days - 1 - i) * 86_400_000;
+    // Today counts everything: a phone's clock can be a little ahead.
+    const then = i === days - 1 ? learners : learners.map((mine) => mine.filter((a) => Date.parse(a.at) <= t));
+    return { at: new Date(t).toISOString().slice(0, 10), ready: then.reduce((n, mine) => n + Object.values(estimateAll(mine, t)).filter((e) => e.state === "ready").length, 0) };
+  });
+}
+
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 export function nextSession(now = Date.now()): ShopSession | undefined {

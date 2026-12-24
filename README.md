@@ -10,11 +10,14 @@ A phone app that gets trades beginners ready for the electrical and plumbing sho
 
 **Instructors** see the whole cohort skill by skill, record what they saw in the shop, give short permits for supervised work, plan the next session, and review changes to the course pages.
 
-![The board: learners by skills, with one learner's evidence and permit](docs/screenshots/board.png)
+![The overview: how ready the shop is, which fixes move it most, the next session and what needs an answer](docs/screenshots/overview.png)
+
+![The skill board: learners by skills, with one learner's history beside it](docs/screenshots/board.png)
 
 ## What is worth a look
 
 - **Skill graph with forgetting.** Each skill is an estimate replayed from the learner's attempts, and it fades until they recall it again. Hands-on skills need hands-on evidence. (`src/lib/mastery.ts`)
+- **Fixes by impact.** The overview ranks skills by how many learners need them and how many locked skills they would open. (`src/lib/health.ts`)
 - **The bench is simulated, not matched to a key.** The wiring task works out which conductors are live with the switch off and on, so any correct wiring passes and a wrong one shows what it would do. (`src/lib/circuit.ts`, `src/lib/drain.ts`)
 - **Fault finding is graded on the reasoning.** A right answer only counts when the tests made rule out every other fault. (`src/lib/diagnose.ts`)
 - **Offline first.** The phone grades at once and queues the raw answers. The server grades them again, stores each once, and says so when a page changed in between. (`src/lib/outbox.ts`, `src/lib/attempts.ts`)

@@ -1,4 +1,5 @@
 "use client";
+import { Send, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { User } from "@/content/roster";
@@ -94,12 +95,12 @@ export function LearnerApp({ state, children }: { state: LearnerState; children:
     <Ctx.Provider value={value}>
       <Shell user={state.me} demo={state.demo} status={<SyncStatus outbox={outbox} />}>
         {(outbox.problem || outbox.notices.length > 0) && (
-          <div role="status" className="sheet mb-2 grid gap-2 px-4 py-3 md:mb-3">
-            {outbox.problem && <p className="font-medium text-stop">{outbox.problem}</p>}
+          <div role="status" className="card grid gap-2 px-5 py-3.5">
+            {outbox.problem && <p className="font-semibold text-bad">{outbox.problem}</p>}
             {outbox.notices.map((n) => (
-              <p key={n.id} className="flex items-baseline justify-between gap-4">
+              <p key={n.id} className="flex items-center justify-between gap-4">
                 {n.text}
-                <button onClick={() => dismiss(n.id)} className="link shrink-0 text-sm">
+                <button onClick={() => dismiss(n.id)} className="btn btn-small shrink-0">
                   Got it
                 </button>
               </p>
@@ -116,13 +117,15 @@ function SyncStatus({ outbox }: { outbox: Outbox }) {
   const n = outbox.waiting.length;
   if (outbox.offline)
     return (
-      <span role="status" className="rounded-sm bg-white px-2 py-1 font-semibold text-ink">
+      <span role="status" className="badge warn">
+        <WifiOff size={13} aria-hidden="true" />
         No signal{n > 0 && `, ${n} to send`}
       </span>
     );
   if (n === 0) return null;
   return (
-    <button onClick={() => void flush()} className="rounded-sm bg-white px-2 py-1 font-semibold text-ink">
+    <button onClick={() => void flush()} className="badge accent">
+      <Send size={12} aria-hidden="true" />
       {outbox.sending ? "Sending" : "Send"} {n}
     </button>
   );

@@ -1,10 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/barlow/latin-400.css";
-import "@fontsource/barlow/latin-500.css";
-import "@fontsource/barlow/latin-600.css";
-import "@fontsource/barlow/latin-700.css";
-import "@fontsource/barlow-condensed/latin-500.css";
-import "@fontsource/barlow-condensed/latin-600.css";
 import "./globals.css";
 
 // Pages depend on who is signed in and carry a per-request script nonce.
@@ -16,7 +10,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
 };
 
-export const viewport: Viewport = { themeColor: "#ff7a1a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#c2410c", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

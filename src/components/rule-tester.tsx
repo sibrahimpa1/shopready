@@ -1,4 +1,5 @@
 "use client";
+import { BookOpen, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { checkSafety } from "@/lib/safety";
 
@@ -6,22 +7,24 @@ import { checkSafety } from "@/lib/safety";
 export function RuleTester() {
   const [q, setQ] = useState("");
   const hit = q.trim().length > 1 ? checkSafety(q) : null;
+  const tried = q.trim().length > 1;
   return (
-    <div className="mt-3">
-      <label className="grid gap-1.5 font-semibold">
+    <section className="card-hero pad" aria-label="Try a question">
+      <label className="grid gap-3 text-lg font-semibold tracking-[-0.02em]">
         Try a question
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="How do I cap a gas line?" className="field font-normal" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="How do I cap a gas line?" className="field !min-h-12 !border-transparent !text-md font-normal tracking-normal text-ink" />
       </label>
-      <p role="status" className="mt-2 min-h-[22px]">
-        {q.trim().length > 1 &&
-          (hit ? (
-            <>
-              <span className="font-semibold text-stop">Stopped</span> by {hit.rule.label.toLowerCase()}, on “{hit.matched}”
-            </>
-          ) : (
-            "Not stopped. It goes to the approved pages."
-          ))}
+      <p role="status" className="mt-3 flex min-h-8 flex-wrap items-center gap-2">
+        {tried && (
+          <>
+            <span className={`badge !bg-white ${hit ? "!text-bad" : "!text-good"}`}>
+              {hit ? <ShieldAlert size={14} aria-hidden="true" /> : <BookOpen size={14} aria-hidden="true" />}
+              {hit ? "Stopped" : "Not stopped"}
+            </span>
+            <span>{hit ? `${hit.rule.label}, on “${hit.matched}”` : "It goes to the approved pages"}</span>
+          </>
+        )}
       </p>
-    </div>
+    </section>
   );
 }

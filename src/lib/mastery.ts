@@ -108,3 +108,9 @@ export function estimateAll(attempts: Attempt[], now: number): Estimates {
     }),
   ) as Estimates;
 }
+
+/** The estimate over time, for drawing: up or down with each attempt, fading in between. */
+export function memory(e: Pick<Estimate, "trail" | "p">, now: number): { t: number; p: number }[] {
+  if (!e.trail.length) return [];
+  return [...e.trail.flatMap(({ attempt, before, after }) => [{ t: Date.parse(attempt.at), p: before }, { t: Date.parse(attempt.at), p: after }]), { t: now, p: e.p }];
+}

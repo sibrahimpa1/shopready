@@ -15,14 +15,14 @@ export function DrainFaults() {
       stage={
         <>
           <DrainPicture parts={["tailpiece", "p-trap", "trap-arm", "san-tee"]} slope="wall" />
-          <p className="mt-2 text-sm text-mute">How it was meant to be built</p>
+          <p className="mt-2 px-1 text-sm text-mute">How it was meant to be built</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="Checks">
             {DRAIN_MODEL.tests.map((t) => {
               const r = bench.readings.find((x) => x.test === t);
               return (
-                <button key={t} disabled={!!r || !!bench.done} onClick={() => bench.test(t)} className="btn justify-between px-3 text-left text-sm">
+                <button key={t} disabled={!!r || !!bench.done} onClick={() => bench.test(t)} className={`btn !justify-between !px-3.5 text-left text-sm ${r ? "!border-[#f0c4a4] !bg-soft !text-ink" : ""}`}>
                   {describe(t)}
-                  {r && <span className="shrink-0 text-ink">{r.value}</span>}
+                  {r && <span className="shrink-0 font-bold text-accent-ink">{r.value}</span>}
                 </button>
               );
             })}

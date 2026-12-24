@@ -1,4 +1,5 @@
 "use client";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { LOOP_MODEL, loopTest, POINT_IDS, POINTS, readLoopTest, SOLUTION, type Point } from "@/lib/circuit";
 import { Bench, Board } from "./board";
@@ -39,19 +40,21 @@ export function LoopFaults() {
             look={(p) => ({ tone: p === picked || p === probes?.a || p === probes?.b ? "picked" : undefined })}
             onPoint={tap}
           />
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="font-medium" aria-live="polite">
+          <div className="mt-3 flex min-h-10 items-center justify-between gap-3 px-1">
+            <p className="font-semibold" aria-live="polite">
               {picked ? `${cap(POINTS[picked].name)} to …` : last ? `${last.value}` : "Tap two points to test between them"}
             </p>
-            <div role="group" aria-label="Switch position" className="flex shrink-0 overflow-hidden rounded border-[1.5px] border-ink">
+            <div role="group" aria-label="Switch position" className="seg shrink-0">
               {[false, true].map((v) => (
-                <button key={String(v)} aria-pressed={on === v} onClick={() => setOn(v)} className={`min-h-10 px-4 font-semibold ${on === v ? "bg-ink text-white" : "bg-white hover:bg-steel"}`}>
+                <button key={String(v)} aria-pressed={on === v} onClick={() => setOn(v)}>
                   {v ? "On" : "Off"}
                 </button>
               ))}
             </div>
           </div>
-          <p className="mt-3 text-sm text-mute">Locked out, supply disconnected, lamp removed.</p>
+          <p className="mt-3 flex items-center gap-2 px-1 text-sm text-mute">
+            <Lock size={14} aria-hidden="true" /> Locked out, supply disconnected, lamp removed.
+          </p>
         </>
       }
     >

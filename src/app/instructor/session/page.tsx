@@ -1,17 +1,10 @@
 import { SessionPlanner } from "@/components/session-planner";
 import type { Estimates } from "@/lib/mastery";
 import { requireRole } from "@/lib/session";
-import { cohort, nextSession } from "@/lib/sessions";
+import { cohort, nextSession, nextWeekday } from "@/lib/sessions";
 import { users } from "@/lib/store";
 
 export const metadata = { title: "Session" };
-
-function nextWeekday(): string {
-  const d = new Date();
-  do d.setUTCDate(d.getUTCDate() + 1);
-  while (d.getUTCDay() % 6 === 0);
-  return d.toISOString().slice(0, 10);
-}
 
 export default async function Session() {
   await requireRole("instructor");

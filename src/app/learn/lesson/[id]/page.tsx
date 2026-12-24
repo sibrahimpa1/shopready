@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight, BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { lessonById, lessons } from "@/content/lessons";
@@ -16,40 +17,44 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const pages = approvedPages().filter((p) => p.lessonId === id);
   const after = lessons[lessons.indexOf(lesson) + 1];
   return (
-    <div className="mx-auto grid max-w-5xl items-start gap-2 md:gap-3 lg:grid-cols-[260px_1fr]">
-      <nav aria-label="On this page" className="sheet p-5 lg:sticky lg:top-3">
-        <Link href="/learn/pages" className="link text-sm">
-          All lessons
+    <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <nav aria-label="On this page" className="card pad lg:sticky lg:top-22">
+        <Link href="/learn/pages" className="link inline-flex items-center gap-1.5 text-sm">
+          <ArrowLeft size={15} aria-hidden="true" /> All lessons
         </Link>
-        <ol className="mt-3 grid gap-2">
-          {pages.map((p) => (
+        <h1 className="mt-3 !text-xl">{lesson.title}</h1>
+        <ul className="-mx-3 mt-3">
+          {pages.map((p, i) => (
             <li key={p.id}>
-              <a href={`#${p.id}`} className="hover:underline">
+              <a href={`#${p.id}`} className="row-hover flex min-h-11 items-center gap-3 rounded px-3 py-1.5 font-medium">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-soft text-xs font-bold text-accent-ink">{i + 1}</span>
                 {p.title}
               </a>
             </li>
           ))}
-        </ol>
+        </ul>
       </nav>
-      <div className="sheet p-5 md:p-8">
-        <h1 className="sign text-2xl">{lesson.title}</h1>
-        {pages.length === 0 && <p className="mt-4 text-mute">No approved pages yet.</p>}
+      <div className="grid gap-4 md:gap-5">
+        {pages.length === 0 && <p className="card pad text-mute">No approved pages yet.</p>}
         {pages.map((p) => (
-          <article key={p.id} id={p.id} className="mt-7 max-w-[66ch] scroll-mt-4 border-t border-line pt-5 target:border-t-4 target:border-go">
-            <h2 className="text-lg font-semibold">{p.title}</h2>
-            <div className="mt-2 grid gap-3 text-base leading-[1.6]">
+          <article key={p.id} id={p.id} className="card pad scroll-mt-22 target:border-accent target:shadow-[0_0_0_1px_#c2410c] md:!px-9 md:!py-7">
+            <h2 className="text-xl">{p.title}</h2>
+            <div className="mt-3 grid max-w-[68ch] gap-3 text-md leading-[1.65]">
               {p.body.map((para, i) => (
                 <p key={i}>{para}</p>
               ))}
             </div>
-            <p className="mt-3 text-sm text-mute">
-              Page {p.id}. Approved by {p.reviewedBy}, {p.reviewedAt}
+            <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-mute">
+              <span className="badge good">
+                <BadgeCheck size={14} aria-hidden="true" /> Approved
+              </span>
+              Page {p.id}, {p.reviewedBy}, {p.reviewedAt}
             </p>
           </article>
         ))}
         {after && (
-          <Link href={`/learn/lesson/${after.id}`} className="btn mt-8">
-            Next: {after.title}
+          <Link href={`/learn/lesson/${after.id}`} className="btn btn-go w-fit px-6">
+            Next: {after.title} <ArrowRight size={16} aria-hidden="true" />
           </Link>
         )}
       </div>

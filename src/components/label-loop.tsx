@@ -1,10 +1,12 @@
 "use client";
+import { Camera, Tags } from "lucide-react";
 import { useRef, useState } from "react";
 import { BOARD, checkBoard, WIRE_LABELS, type WireLabel } from "@/lib/activities";
 import { SOLUTION, type Point } from "@/lib/circuit";
 import { PageLink } from "./bits";
-import { Bench, Board } from "./board";
+import { Bench, Board, Verdict } from "./board";
 import { useLearner } from "./learner";
+import { CardHead } from "./ui";
 import { cap } from "./wire-loop";
 
 // The label task names conductors by box; the board drawing names them by cable.
@@ -78,15 +80,16 @@ export function LabelLoop() {
         />
       }
     >
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <CardHead icon={<Tags size={13} />} title="Label it" note={`${done} of ${BOARD.length}`} />
+      <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-3">
         {WIRE_LABELS.map((l) => (
-          <button key={l} aria-pressed={labels[at] === l} onClick={() => pick(l)} className={`btn ${labels[at] === l ? "bg-ink text-white hover:bg-ink" : ""}`}>
+          <button key={l} aria-pressed={labels[at] === l} onClick={() => pick(l)} className={`btn min-h-12 !px-2 ${labels[at] === l ? "btn-on" : ""}`}>
             {cap(l)}
           </button>
         ))}
       </div>
       <div className="mt-6 flex gap-2">
-        <button onClick={check} disabled={done === 0 || !!result} className="btn btn-go flex-1 sm:flex-none sm:px-8">
+        <button onClick={check} disabled={done === 0 || !!result} className="btn btn-go min-h-12 flex-1 sm:flex-none sm:px-8">
           Check {done} of {BOARD.length}
         </button>
         <button
@@ -96,7 +99,7 @@ export function LabelLoop() {
             setAt("L1");
           }}
           disabled={done === 0}
-          className="btn"
+          className="btn min-h-12"
         >
           Clear
         </button>
@@ -104,7 +107,7 @@ export function LabelLoop() {
       <div role="status">
         {result && (
           <div className="settle mt-6">
-            <p className={`text-lg font-semibold ${missed.length ? "" : "text-ok"}`}>{missed.length ? `${result.score} of ${result.total} right` : "All right"}</p>
+            <Verdict tone={missed.length ? "warn" : "good"} title={missed.length ? `${result.score} of ${result.total} right` : "All right"} />
             <ul className="mt-3 divide-y divide-line">
               {missed.map((r) => {
                 const w = BOARD.find((b) => b.id === r.wireId)!;
@@ -121,13 +124,13 @@ export function LabelLoop() {
           </div>
         )}
       </div>
-      <div className="mt-8 border-t border-line pt-5">
+      <div className="mt-6 border-t border-line pt-5">
         <button onClick={() => file.current?.click()} disabled={sending} className="btn">
-          {sending ? "Sending" : "Send a photo of your board"}
+          <Camera size={17} aria-hidden="true" /> {sending ? "Sending" : "Send a photo of your board"}
         </button>
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => (e.target.files?.[0] && void send(e.target.files[0]), (e.target.value = ""))} />
         {photo && (
-          <p role="status" className="mt-2">
+          <p role="status" className="mt-3 text-mute">
             {photo}
           </p>
         )}

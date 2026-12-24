@@ -1,9 +1,11 @@
 "use client";
+import { ArrowRight, ClipboardCheck, GraduationCap } from "lucide-react";
 import { useState } from "react";
 import type { User } from "@/content/roster";
 import { at } from "@/lib/base";
 import { forgetDevice } from "@/lib/device";
-import { Bolt } from "./shell";
+import { Mark } from "./shell";
+import { Alert, Avatar, Chip } from "./ui";
 
 /** The sign-in sheet by the shop door. The demo lists everyone; with codes set up it asks for a name and a code. */
 export function SignIn({ people, need }: { people: User[] | null; need?: "learner" | "instructor" }) {
@@ -26,66 +28,62 @@ export function SignIn({ people, need }: { people: User[] | null; need?: "learne
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-2 py-6 sm:px-4 md:py-16">
-      <h1 className="flex items-center gap-2 px-3 pb-4">
-        <Bolt /> <span className="sign text-2xl">ShopReady</span>
+    <main className="mx-auto grid min-h-dvh max-w-4xl content-center gap-6 px-3 py-10 md:px-6">
+      <h1 className="flex items-center justify-center gap-3">
+        <Mark /> ShopReady
       </h1>
-      <div className="sheet p-5 md:p-8">
-        {error && (
-          <p role="alert" className="mb-5 font-semibold text-stop">
-            {error}
+      {error && <Alert>{error}</Alert>}
+      {people ? (
+        <>
+          <div className="grid items-start gap-4 md:grid-cols-[1fr_2fr] md:gap-5">
+            {(["instructor", "learner"] as const).map((role) => (
+              <section key={role} className="card pad">
+                <Chip icon={role === "instructor" ? <ClipboardCheck size={13} /> : <GraduationCap size={13} />}>{role === "instructor" ? "Instructors" : "Learners"}</Chip>
+                <ul className={`-mx-2 mt-3 grid gap-1 ${role === "learner" ? "sm:grid-cols-2" : ""}`}>
+                  {people
+                    .filter((p) => p.role === role)
+                    .map((p) => (
+                      <li key={p.id}>
+                        <button disabled={busy} onClick={() => go(p.id)} className="group flex min-h-14 w-full items-center gap-3 rounded px-2 text-left text-md font-semibold transition-colors hover:bg-soft">
+                          <Avatar name={p.name} />
+                          <span className="flex-1">{p.name}</span>
+                          <ArrowRight size={17} aria-hidden="true" className="text-accent-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <p className="text-center text-sm text-mute">
+            Demo data.{" "}
+            <a href="https://github.com/sibrahimpa1/shopready" className="link">
+              Code on GitHub
+            </a>
           </p>
-        )}
-        {people ? (
-          <>
-            <div className="grid gap-8 sm:grid-cols-[1fr_2fr]">
-              {(["learner", "instructor"] as const).map((role) => (
-                <section key={role} className={role === "learner" ? "sm:order-2" : ""}>
-                  <h2 className="sign text-lg">{role === "instructor" ? "Instructors" : "Learners"}</h2>
-                  <ul className={`mt-1 ${role === "learner" ? "sm:columns-2 sm:gap-8" : ""}`}>
-                    {people
-                      .filter((p) => p.role === role)
-                      .map((p) => (
-                        <li key={p.id} className="break-inside-avoid border-b border-line">
-                          <button disabled={busy} onClick={() => go(p.id)} className="min-h-12 w-full text-left text-base font-semibold hover:underline">
-                            {p.name}
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-            <p className="mt-6 text-sm text-mute">
-              Demo data.{" "}
-              <a href="https://github.com/sibrahimpa1/shopready" className="link">
-                Code on GitHub
-              </a>
-            </p>
-          </>
-        ) : (
-          <form
-            className="grid max-w-sm gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              void go(String(f.get("user")).trim(), String(f.get("code")));
-            }}
-          >
-            <label className="grid gap-1.5 font-semibold">
-              Name
-              <input name="user" autoComplete="username" autoCapitalize="none" required className="field font-normal" />
-            </label>
-            <label className="grid gap-1.5 font-semibold">
-              Code
-              <input name="code" type="password" autoComplete="current-password" required className="field font-normal" />
-            </label>
-            <button disabled={busy} className="btn btn-go">
-              Sign in
-            </button>
-          </form>
-        )}
-      </div>
+        </>
+      ) : (
+        <form
+          className="card pad mx-auto grid w-full max-w-sm gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            void go(String(f.get("user")).trim(), String(f.get("code")));
+          }}
+        >
+          <label className="grid gap-1.5 font-semibold">
+            Name
+            <input name="user" autoComplete="username" autoCapitalize="none" required className="field font-normal" />
+          </label>
+          <label className="grid gap-1.5 font-semibold">
+            Code
+            <input name="code" type="password" autoComplete="current-password" required className="field font-normal" />
+          </label>
+          <button disabled={busy} className="btn btn-go">
+            Sign in
+          </button>
+        </form>
+      )}
     </main>
   );
 }

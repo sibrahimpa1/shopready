@@ -35,6 +35,8 @@ export interface Setup {
   instructors: number;
   absent: string[];
 }
+/** Where planning starts before anyone changes it. */
+export const FIRST_SETUP: Setup = { blocks: 3, instructors: 1, absent: [] };
 export interface Seat {
   learner: string;
   why: string;
