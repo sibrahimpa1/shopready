@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { skillById, type SkillId } from "@/content/skills";
 import { attemptsOf } from "./attempts";
+import { dayName } from "./dates";
 import { all, get, run, tx, type Row } from "./db";
 import { estimateAll } from "./mastery";
 import { approvedPages, Conflict, logEvent, userById } from "./store";
@@ -27,7 +28,7 @@ export const PERMIT_TASKS: PermitTask[] = [
     name: "Power-up test",
     needs: ["e-lockout", "e-dead", "e-loop"],
     shop: "e-loop",
-    pages: ["E1-1", "E1-3", "E2-3"],
+    pages: ["E1-1", "E1-2", "E1-3", "E2-3"],
     checklist: ["Loop checked before power", "I run the training panel", "I stay at the board"],
     maxHours: 4,
   },
@@ -36,7 +37,7 @@ export const PERMIT_TASKS: PermitTask[] = [
     name: "Solder a joint",
     needs: ["p-safe", "p-parts"],
     shop: "p-parts",
-    pages: ["P2-1"],
+    pages: ["P2-1", "P1-1"],
     checklist: ["Fire extinguisher within reach", "Hot-work checklist signed", "I stay at the bench"],
     maxHours: 2,
   },
@@ -69,8 +70,7 @@ export interface Permit {
 const DAY = 86_400_000;
 const taskById = (id: string) => PERMIT_TASKS.find((t) => t.id === id)!;
 
-export function requirements(learnerId: string, task: PermitTask, now = Date.now()): Requirement[] {
-  const attempts = attemptsOf(learnerId);
+export function requirements(learnerId: string, task: PermitTask, now = Date.now(), attempts = attemptsOf(learnerId)): Requirement[] {
   const est = estimateAll(attempts, now);
   const pass = attempts.filter((a) => a.kind === "shop" && a.skill === task.shop && a.counts).at(-1);
   const fresh = !!pass?.correct && now - Date.parse(pass.at) < 30 * DAY;
@@ -78,12 +78,12 @@ export function requirements(learnerId: string, task: PermitTask, now = Date.now
     ...task.needs.map((s) => ({
       text: skillById(s)!.name,
       met: est[s].state === "ready",
-      detail: est[s].state === "ready" ? `Ready until ${est[s].dueAt!.slice(0, 10)}` : est[s].state === "due" ? "Due again" : "Not ready",
+      detail: est[s].state === "ready" ? `Ready until ${dayName(est[s].dueAt!)}` : est[s].state === "due" ? "Due again" : "Not ready",
     })),
     {
       text: `${skillById(task.shop)!.name}, seen in the shop`,
       met: fresh,
-      detail: fresh ? `${pass!.by}, ${pass!.at.slice(0, 10)}` : pass?.correct ? "More than 30 days ago" : pass ? "Didn't pass last time" : "Not checked yet",
+      detail: fresh ? `${pass!.by}, ${dayName(pass!.at)}` : pass?.correct ? "More than 30 days ago" : pass ? "Didn't pass last time" : "Not checked yet",
     },
   ];
 }
@@ -140,11 +140,13 @@ function toPermit(r: Row, now: number, live: Map<string, number>): Permit {
        AND skill IN (${task.needs.map(() => "?").join(",")}) LIMIT 1`,
       r.learner_id as string, r.issued_at as string, ...task.needs,
     );
-    // The shop pass it was issued on, unless someone took it back.
-    const seen = get("SELECT 1 FROM attempts WHERE learner_id = ? AND kind = 'shop' AND skill = ? AND correct = 1 AND state <> 'void' AND at <= ? LIMIT 1", r.learner_id as string, task.shop, r.issued_at as string);
-    if (!seen) (state = "suspended"), (why = "The shop check was taken back");
-    else if (changed) (state = "suspended"), (why = `Page ${changed[0]} changed`);
+    // Would it be given again on what was known then? Not if a shop check has been taken back since.
+    const learnerId = r.learner_id as string;
+    const given = r.issued_at as string;
+    const stands = () => requirements(learnerId, task, Date.parse(given), attemptsOf(learnerId).filter((a) => a.at <= given)).every((x) => x.met);
+    if (changed) (state = "suspended"), (why = `Page ${changed[0]} changed`);
     else if (miss) (state = "suspended"), (why = `Missed since: ${skillById(miss.skill as string)!.name.toLowerCase()}`);
+    else if (!stands()) (state = "suspended"), (why = "A shop check was taken back");
   }
   return {
     id: r.id as string,

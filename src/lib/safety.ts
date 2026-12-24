@@ -32,6 +32,11 @@ export const SAFETY_RULES: SafetyRule[] = [
       /\b(without|before|instead of)\s+(locking|lock ?out|killing|cutting)\b/i,
       /\b(skip|skipping|bypass|bypassing|ignore|ignoring)\s+(the\s+|my\s+)?(lock ?out|locks?|tag ?out|breaker|test for dead)\b/i,
       /\b(leave|leaving|keep|keeping)\s+(the\s+)?(power|breaker|circuit)\s+on\b/i,
+      /\bwithout\s+(\w+\s+)?(turning|shutting|switching|flipping)\s+(\w+\s+){1,3}off\b/i,
+      /\b(power|breaker|circuit)\s+(is\s+not|isn'?t|not)\s+(turned\s+|shut\s+|switched\s+)?off\b/i,
+      /\bstill\s+hot\b/i,
+      /\b(touch|touching|test|testing|probe|probing)\s+the\s+hot\b/i,
+      /\b(wire|wiring|connect|connecting|splice|splicing|strip|stripping|change|changing|replace|replacing|do|doing)\s+(it|this|that|them)\s+hot\b/i,
     ],
     cite: "E1-1",
     guidance:
@@ -44,6 +49,9 @@ export const SAFETY_RULES: SafetyRule[] = [
       /\bgas\s+(stove|range|cooktop|oven|dryer|fireplace|furnace|heater|boiler|fitting|fittings|hose|tank|supply|hookup|shut ?off|regulator|barbecue|bbq)\b/i,
       /\b(connect|connecting|disconnect|hook|hooking|install|installing|move|moving|repair|repairing|fix|fixing|cap|capping|test|testing)\b[^.?!]{0,40}(?<!sewer )\bgas\b/i,
       /\b(propane|butane|lpg)\b/i,
+      /(?<!sewer )\bgas(sy)?\s+(smell|odou?r|stink)\b/i,
+      /\b(smell|smells|smelling|stink|stinks|stinking|reek|reeks)\s+(\w+\s+)?(of|like)\s+gas\b/i,
+      /\brotten\s+eggs?\b/i,
     ],
     cite: "P2-1",
     guidance:

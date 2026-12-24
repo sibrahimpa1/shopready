@@ -4,7 +4,7 @@ import { skillById, type SkillId } from "@/content/skills";
 import { all, get, run, tx, type Row } from "./db";
 import { estimateAll, type Attempt, type AttemptKind } from "./mastery";
 import { grade, pageFor, Work, type Grade } from "./practice";
-import { approvedPages, Conflict, logEvent, userById } from "./store";
+import { approvedPages, Conflict, logEvent, stillGood, userById } from "./store";
 
 export const SyncOp = z.object({
   id: z.uuid(),
@@ -67,14 +67,6 @@ export function saveAttempt(learnerId: string, op: SyncOp, now = Date.now()): Sy
     if (!stale) return { id: op.id, status: "saved", grade: g };
     return { id: op.id, status: "stale", grade: g, note: page ? `Page ${op.page} changed since, so this one doesn't count.` : `Page ${op.page} was withdrawn, so this one doesn't count.` };
   });
-}
-
-/** Work done on an older version counts when every review since said its question or task is still right. */
-function stillGood(page: string, ref: string, done: number, live: number): boolean {
-  if (done > live) return false;
-  const reviews = all("SELECT version, keep FROM practice_reviews WHERE page_id = ? AND ref = ?", page, ref);
-  if (reviews.length && reviews.reduce((a, b) => (Number(b.version) > Number(a.version) ? b : a)).keep !== 1) return false;
-  return done === live || (reviews.some((r) => r.version === live) && reviews.every((r) => Number(r.version) <= done || r.keep === 1));
 }
 
 /** An instructor saw it done, or not done. What they saw is written down either way. */

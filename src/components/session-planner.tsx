@@ -11,7 +11,7 @@ import { useSend } from "./use-send";
 
 const OUT = "out";
 
-export function SessionPlanner({ cohort, names, published, firstDay }: { cohort: Record<string, Estimates>; names: Record<string, string>; published: ShopSession | null; firstDay: string }) {
+export function SessionPlanner({ cohort, names, published, firstDay, today }: { cohort: Record<string, Estimates>; names: Record<string, string>; published: ShopSession | null; firstDay: string; today: string }) {
   const [heldOn, setHeldOn] = useState(published?.heldOn ?? firstDay);
   const [setup, setSetup] = useState<Setup>(published?.setup ?? FIRST_SETUP);
   const [edited, setEdited] = useState<Plan | null>(published?.plan ?? null);
@@ -20,6 +20,8 @@ export function SessionPlanner({ cohort, names, published, firstDay }: { cohort:
   const plan = edited ?? suggested;
   const check = useMemo(() => checkPlan(plan, cohort, setup, (id) => names[id]), [plan, cohort, setup, names]);
   const live = published && published.heldOn === heldOn && JSON.stringify([published.plan, published.setup]) === JSON.stringify([plan, setup]);
+
+  const moving = published !== null && published.heldOn !== heldOn;
 
   function change(patch: Partial<Setup>) {
     setSetup({ ...setup, ...patch });
@@ -42,7 +44,7 @@ export function SessionPlanner({ cohort, names, published, firstDay }: { cohort:
   const all = (everyone - setup.absent.length) * SKILLS.length || 1;
   return (
     <>
-      <PageHead title="Session" note={live ? undefined : edited ? "Your changes, not published yet" : "Suggested from who needs what"}>
+      <PageHead title="Session" note={live ? undefined : moving ? `Published for ${day(published.heldOn)}` : edited ? "Your changes, not published yet" : "Suggested from who needs what"}>
         {live && (
           <span className="badge good !h-8 !px-3.5 !text-sm">
             <CircleCheck size={15} aria-hidden="true" /> Published for {day(published.heldOn)}
@@ -61,10 +63,10 @@ export function SessionPlanner({ cohort, names, published, firstDay }: { cohort:
           ) : (
             <button
               disabled={busy || check.problems.length > 0}
-              onClick={() => send("/api/shop-sessions", { heldOn, setup, plan, replaces: published?.heldOn === heldOn ? published.id : null })}
+              onClick={() => send("/api/shop-sessions", { heldOn, setup, plan, replaces: published && !moving ? published.id : null, ...(moving && { moves: published.id }) })}
               className="btn btn-go px-7"
             >
-              Publish
+              {moving ? "Move session" : "Publish"}
             </button>
           )}
         </div>
@@ -80,7 +82,7 @@ export function SessionPlanner({ cohort, names, published, firstDay }: { cohort:
         <section className="card pad relative z-10 flex flex-wrap content-center items-end gap-x-7 gap-y-5" aria-label="Setup">
           <label className="grid gap-1.5 text-sm font-semibold">
             Day
-            <input type="date" value={heldOn} min={new Date().toISOString().slice(0, 10)} onChange={(e) => e.target.value && setHeldOn(e.target.value)} className="field w-auto font-normal" />
+            <input type="date" value={heldOn} min={today} onChange={(e) => e.target.value && setHeldOn(e.target.value)} className="field w-auto !py-2 font-normal" />
           </label>
           <Steps label="Blocks" value={setup.blocks} options={[2, 3, 4]} onChange={(blocks) => change({ blocks })} />
           <Steps label="Instructors" value={setup.instructors} options={[1, 2, 3]} onChange={(instructors) => change({ instructors })} />

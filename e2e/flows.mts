@@ -180,6 +180,14 @@ await step("plan the session, move someone, publish it", async () => {
   await page.getByText(/Published for/).waitFor();
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await page.locator("main [role=alert]").innerText({ timeout: 300 }).catch(() => ""), "");
+  // A week later instead: the first day must not stand as well.
+  const was = await page.getByLabel("Day").inputValue();
+  const later = new Date(Date.parse(was) + 7 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("Day").fill(later);
+  await page.getByRole("button", { name: "Move session" }).click();
+  await page.getByRole("button", { name: "Cancel session" }).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await page.getByLabel("Day").inputValue(), later);
 });
 
 await step("change a page: see what rests on it, approve, and the learner gets the correction", async () => {

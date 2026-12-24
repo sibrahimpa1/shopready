@@ -3,6 +3,7 @@ import { Camera, Tags } from "lucide-react";
 import { useRef, useState } from "react";
 import { BOARD, checkBoard, WIRE_LABELS, type WireLabel } from "@/lib/activities";
 import { SOLUTION, type Point } from "@/lib/circuit";
+import { SENDER } from "@/lib/sender";
 import { PageLink } from "./bits";
 import { Bench, Board, Verdict } from "./board";
 import { useLearner } from "./learner";
@@ -15,7 +16,7 @@ const WIRE_AT = Object.fromEntries(Object.entries(POINT_OF).map(([w, p]) => [p, 
 const SHORT: Record<WireLabel, string> = { line: "Line", neutral: "Neutral", "switch leg": "Switch leg", "re-identified line": "Re-id line", bond: "Bond" };
 
 export function LabelLoop() {
-  const { submit } = useLearner();
+  const { submit, me } = useLearner();
   const [labels, setLabels] = useState<Record<string, WireLabel | null>>({});
   const [at, setAt] = useState("L1");
   const [result, setResult] = useState<ReturnType<typeof checkBoard> | null>(null);
@@ -45,7 +46,7 @@ export function LabelLoop() {
     form.set("photo", f);
     form.set("id", crypto.randomUUID());
     try {
-      const res = await fetch("/api/activity/board/photo", { method: "POST", body: form });
+      const res = await fetch("/api/activity/board/photo", { method: "POST", headers: { [SENDER]: me.id }, body: form });
       const data = await res.json();
       if (!res.ok) setPhoto(data.error);
       else if (data.mode === "instructor") setPhoto("Sent to your instructor. The answer comes back under Ask.");

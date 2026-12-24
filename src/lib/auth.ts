@@ -30,12 +30,20 @@ export function codes(): Map<string, string> | null {
 
 export const demoSignIn = () => codes() === null;
 
+/** What a session is tied to: nothing in the demo, the person's own code otherwise. Hashed with the token, so it gives neither away. */
+function codeHash(token: string, userId: string): string | null {
+  const table = codes();
+  if (!table) return "";
+  const code = table.get(userId);
+  return code === undefined ? null : sha(`${token}:${code}`).toString("hex");
+}
+
 export function startSession(userId: string, now = Date.now()): { token: string; expires: Date } {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(now + SESSION_HOURS * 3_600_000);
   tx(() => {
     run("DELETE FROM sessions WHERE expires_at < ?", new Date(now).toISOString());
-    run("INSERT INTO sessions VALUES (?,?,?,?)", sha(token).toString("hex"), userId, new Date(now).toISOString(), expires.toISOString());
+    run("INSERT INTO sessions VALUES (?,?,?,?,?)", sha(token).toString("hex"), userId, new Date(now).toISOString(), expires.toISOString(), codeHash(token, userId) ?? "");
   });
   return { token, expires };
 }
@@ -46,8 +54,9 @@ export function endSession(token: string): void {
 
 export function userFromToken(token: string | undefined, now = Date.now()): User | null {
   if (!token || token.length > 100) return null;
-  const s = get("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?", sha(token).toString("hex"));
+  const s = get("SELECT user_id, expires_at, code_hash FROM sessions WHERE token_hash = ?", sha(token).toString("hex"));
   if (!s || (s.expires_at as string) <= new Date(now).toISOString()) return null;
+  if (s.code_hash !== codeHash(token, s.user_id as string)) return null; // codes were set up, or this one changed
   return userById(s.user_id as string) ?? null;
 }
 

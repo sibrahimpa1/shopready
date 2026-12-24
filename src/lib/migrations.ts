@@ -70,4 +70,15 @@ export const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
       );
       ALTER TABLE questions ADD COLUMN correction TEXT;
     `),
+  (db) =>
+    db.exec(`
+      /* When a version went live. A withdrawn page and a discarded draft are both 'rejected'; only the first was ever read. */
+      ALTER TABLE page_versions ADD COLUMN live_at TEXT;
+      UPDATE page_versions SET live_at = COALESCE(reviewed_at, created_at)
+        WHERE status = 'approved' OR (status = 'superseded' AND reviewed_by IS NOT NULL)
+        OR (status = 'rejected' AND NOT EXISTS (
+          SELECT 1 FROM events e WHERE e.type = 'draft_discarded' AND e.detail = page_id AND e.actor = reviewed_by AND substr(e.at, 1, 10) = reviewed_at));
+      /* Ties a session to the code it was opened with, so changing the code ends it. */
+      ALTER TABLE sessions ADD COLUMN code_hash TEXT NOT NULL DEFAULT '';
+    `),
 ];

@@ -5,6 +5,7 @@
  * does not answer: the question goes to an instructor.
  */
 import type { LessonPage } from "@/content/lessons";
+import { toSentences } from "./paragraphs";
 
 const STOP = new Set(
   (
@@ -179,10 +180,10 @@ export function retrieve(question: string, pages: LessonPage[], k = 4): Retrieva
 export function extractiveAnswer(question: string, hits: Hit[], maxSentences = 3): { text: string; pageId: string }[] {
   const terms = queryTerms(question);
   const sentences = hits.flatMap((h, rank) =>
-    (h.text.match(/[^.!?]+[.!?]+/g) ?? [h.text]).map((s, pos) => {
+    toSentences(h.text).map((s, pos) => {
       const toks = new Set(tokenize(s));
       const overlap = terms.filter((t) => variants(t).some((v) => toks.has(v))).length;
-      return { text: s.trim(), pageId: h.pageId, score: overlap + (hits.length - rank) * 0.1 - pos * 0.01, rank, pos };
+      return { text: s, pageId: h.pageId, score: overlap + (hits.length - rank) * 0.1 - pos * 0.01, rank, pos };
     }),
   );
   return sentences

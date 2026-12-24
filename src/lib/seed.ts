@@ -12,9 +12,9 @@ export function seed(now = Date.now()): void {
   for (const p of seedPages) {
     run("INSERT INTO pages VALUES (?,?,?)", p.id, p.lessonId, p.page);
     run(
-      "INSERT INTO page_versions VALUES (?,1,?,?,?,?,?,?,?,?)",
+      "INSERT INTO page_versions VALUES (?,1,?,?,?,?,?,?,?,?,?)",
       p.id, p.title, JSON.stringify(p.body), p.status, p.source ?? null, "J. Alvarez",
-      ago(40), p.reviewedBy ?? null, p.reviewedAt ?? null,
+      ago(40), p.reviewedBy ?? null, p.reviewedAt ?? null, p.status === "approved" ? ago(40) : null,
     );
   }
   const waiting: [string, string, string, string[], number][] = [

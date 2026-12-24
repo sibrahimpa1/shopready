@@ -5,6 +5,7 @@
  * and the server stores each once, so sending twice is harmless.
  */
 import type { Work } from "./practice";
+import { SENDER } from "./sender";
 import type { SyncResult } from "./attempts";
 
 export type Entry =
@@ -43,13 +44,28 @@ function load<T>(what: string): T[] {
     return [];
   }
 }
+/** Work this phone wouldn't store. It lives as long as the page does, and goes out like the rest. */
+let loose: Entry[] = [];
+const queue = (): Entry[] => {
+  const stored = load<Entry>("outbox");
+  return loose.length ? [...stored, ...loose.filter((e) => !stored.some((s) => s.id === e.id))] : stored;
+};
 function set(patch: Partial<Outbox>) {
   state = { ...state, ...patch };
   try {
-    if (patch.waiting) localStorage.setItem(key("outbox"), JSON.stringify(state.waiting));
     if (patch.notices) localStorage.setItem(key("notices"), JSON.stringify(state.notices));
   } catch {
-    state = { ...state, problem: "This phone's storage is full. Keep the app open until everything is sent." };
+    /* shown now, gone after a reload */
+  }
+  if (patch.waiting) {
+    try {
+      localStorage.setItem(key("outbox"), JSON.stringify(state.waiting));
+      loose = [];
+    } catch {
+      const stored = new Set(load<Entry>("outbox").map((e) => e.id));
+      loose = state.waiting.filter((e) => !stored.has(e.id));
+      if (loose.length) state = { ...state, problem: "This phone's storage is full. Keep the app open until everything is sent." };
+    }
   }
   listeners.forEach((l) => l());
 }
@@ -61,13 +77,14 @@ export function subscribe(l: () => void) {
 }
 
 export function startOutbox(userId: string, delivered: () => void): () => void {
+  if (owner !== userId) loose = [];
   owner = userId;
   onDelivered = delivered;
-  set({ ...EMPTY, waiting: load<Entry>("outbox"), notices: load<Notice>("notices"), offline: !navigator.onLine });
+  set({ ...EMPTY, waiting: queue(), notices: load<Notice>("notices"), offline: !navigator.onLine });
   const online = () => (set({ offline: false }), (failures = 0), void flush());
   const offline = () => set({ offline: true });
   // Another tab may have sent or added something.
-  const elsewhere = (e: StorageEvent) => e.key === key("outbox") && ((state = { ...state, waiting: load<Entry>("outbox") }), listeners.forEach((l) => l()));
+  const elsewhere = (e: StorageEvent) => e.key === key("outbox") && ((state = { ...state, waiting: queue() }), listeners.forEach((l) => l()));
   window.addEventListener("online", online);
   window.addEventListener("offline", offline);
   window.addEventListener("storage", elsewhere);
@@ -81,7 +98,7 @@ export function startOutbox(userId: string, delivered: () => void): () => void {
 }
 
 export function put(entry: Entry): void {
-  set({ waiting: [...load<Entry>("outbox"), entry] });
+  set({ waiting: [...queue(), entry] });
   failures = 0;
   void flush();
 }
@@ -89,10 +106,10 @@ export function put(entry: Entry): void {
 export const dismiss = (id: string) => set({ notices: state.notices.filter((n) => n.id !== id) });
 
 const post = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  fetch(url, { method: "POST", headers: { "content-type": "application/json", [SENDER]: owner }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
 
 const drop = (ids: string[], notices: Notice[] = []) =>
-  set({ waiting: load<Entry>("outbox").filter((e) => !ids.includes(e.id)), ...(notices.length ? { notices: [...notices, ...state.notices].slice(0, 10) } : {}) });
+  set({ waiting: queue().filter((e) => !ids.includes(e.id)), ...(notices.length ? { notices: [...notices, ...state.notices].slice(0, 10) } : {}) });
 
 export async function flush(): Promise<void> {
   if (state.sending || state.waiting.length === 0) return;
@@ -115,13 +132,14 @@ export async function flush(): Promise<void> {
 async function sendAll(): Promise<boolean> {
   let any = false;
   for (;;) {
-    const waiting = load<Entry>("outbox");
+    const waiting = queue();
     if (waiting.length === 0) return any;
     const first = waiting[0];
     try {
-      const batch = first.type === "work" ? waiting.filter((e) => e.type === "work").slice(0, 50) : [first];
+      const batch = first.type === "work" ? waiting.filter((e) => e.type === "work").slice(0, 25) : [first];
       const res = first.type === "work" ? await post("/api/sync", { ops: batch }) : await post("/api/ask", { id: first.id, question: first.question });
-      if (res.status === 401) return set({ problem: "Sign in again to send your work." }), any;
+      // Signed out, or someone else signed in since: it stays here until its owner is back.
+      if (res.status === 401 || res.status === 403) return set({ problem: "Sign in again to send your work." }), any;
       if (res.status === 429 || res.status >= 500) return any;
       const data = await res.json();
       any = true;

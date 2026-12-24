@@ -17,6 +17,8 @@ const body = z.object({
   text: z.string().min(20).max(20_000),
 });
 
-export const POST = route({ role: "instructor", body, max: 100_000, bad: "A page needs a title and at least a paragraph." }, ({ user, body, params }) =>
-  json({ draft: propose(params.id, { base: body.base, draft: body.draft, title: body.title, body: toParagraphs(body.text) }, user.name) }),
-);
+export const POST = route({ role: "instructor", body, max: 100_000, bad: "A page needs a title and at least a paragraph." }, ({ user, body, params }) => {
+  const paragraphs = toParagraphs(body.text);
+  if (paragraphs.length === 0) throw new HttpError(400, "Add at least a paragraph.");
+  return json({ draft: propose(params.id, { base: body.base, draft: body.draft, title: body.title, body: paragraphs }, user.name) });
+});

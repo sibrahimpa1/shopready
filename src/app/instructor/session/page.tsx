@@ -1,4 +1,5 @@
 import { SessionPlanner } from "@/components/session-planner";
+import { dayOf } from "@/lib/dates";
 import type { Estimates } from "@/lib/mastery";
 import { requireRole } from "@/lib/session";
 import { cohort, nextSession, nextWeekday } from "@/lib/sessions";
@@ -18,6 +19,7 @@ export default async function Session() {
       names={Object.fromEntries(users().filter((u) => u.role === "learner").map((u) => [u.id, u.name]))}
       published={published ?? null}
       firstDay={nextWeekday()}
+      today={dayOf(Date.now())}
     />
   );
 }

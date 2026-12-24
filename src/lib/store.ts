@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { LessonPage, PageStatus } from "@/content/lessons";
 import type { User } from "@/content/roster";
+import { dayOf } from "./dates";
 import { SAFETY_RULES } from "./safety";
 import type { TutorOutcome } from "./tutor";
 import { all, get, resetDemo, run, tx, type Row } from "./db";
@@ -26,12 +27,12 @@ const toPage = (r: Row): LessonPage => ({
   reviewedAt: (r.reviewed_at as string) ?? undefined,
 });
 
-/** One entry per page: the approved version if there is one, else the newest. */
+/** One entry per page: the approved version if there is one, else the last one that was, else the newest. */
 export function allPages(): LessonPage[] {
   return all(`
     SELECT p.id, p.lesson_id, p.page, v.* FROM pages p JOIN page_versions v ON v.page_id = p.id
     WHERE v.version = (
-      SELECT version FROM page_versions x WHERE x.page_id = p.id ORDER BY x.status = 'approved' DESC, x.version DESC LIMIT 1
+      SELECT version FROM page_versions x WHERE x.page_id = p.id ORDER BY x.status = 'approved' DESC, x.live_at IS NOT NULL DESC, x.version DESC LIMIT 1
     ) ORDER BY p.lesson_id, p.page`).map(toPage);
 }
 
@@ -60,17 +61,24 @@ export function setPageStatus(id: string, status: Exclude<PageStatus, "supersede
     if (page.status === "approved" && SAFETY_RULES.some((r) => r.cite === id))
       throw new Conflict(`${id} states a supervised-only rule, so it can't be withdrawn.`);
     if (page.status === "approved" && status === "pending" && draftedPages().includes(id)) throw new Conflict("This page already has a draft waiting.");
-    run(
-      "UPDATE page_versions SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?",
-      status, reviewer, new Date().toISOString().slice(0, 10), id, page.version!,
-    );
+    run("UPDATE page_versions SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", status, reviewer, dayOf(Date.now()), id, page.version!);
     if (status === "approved") {
-      // Back as it was: results and answers that rested on this very version hold again.
-      run("UPDATE attempts SET state = 'counted' WHERE state = 'stale' AND page_id = ? AND page_version = ? AND NOT EXISTS (SELECT 1 FROM practice_reviews r WHERE r.page_id = attempts.page_id AND r.version > attempts.page_version)", id, page.version!);
+      run("UPDATE page_versions SET live_at = ? WHERE page_id = ? AND version = ?", new Date().toISOString(), id, page.version!);
+      // Back as it was: practice counts again wherever it would if it came in now.
+      for (const a of all("SELECT id, kind, ref, page_version FROM attempts WHERE state = 'stale' AND page_id = ?", id))
+        if (stillGood(id, a.kind === "item" ? (a.ref as string) : (a.kind as string), Number(a.page_version), page.version!)) run("UPDATE attempts SET state = 'counted' WHERE id = ?", a.id as string);
     }
     logEvent(reviewer, `page_${status}`, id);
     return pageById(id);
   });
+}
+
+/** Work done on an older version counts when every review since said its question or task is still right. */
+export function stillGood(page: string, ref: string, done: number, live: number): boolean {
+  if (done > live) return false;
+  const reviews = all("SELECT version, keep FROM practice_reviews WHERE page_id = ? AND ref = ?", page, ref);
+  if (reviews.length && reviews.reduce((a, b) => (Number(b.version) > Number(a.version) ? b : a)).keep !== 1) return false;
+  return done === live || (reviews.some((r) => r.version === live) && reviews.every((r) => Number(r.version) <= done || r.keep === 1));
 }
 
 export function addPendingPages(lessonId: string, title: string, paragraphs: string[], source: string, author = "Instructor"): LessonPage {
@@ -134,8 +142,11 @@ export const questionByClientId = (learnerId: string, clientId: string) => {
 /** Everything one learner asked, oldest first. */
 export const questionsOf = (learnerId: string, limit = 60) =>
   all(`${Q} WHERE q.learner_id = ? ORDER BY q.asked_at DESC LIMIT ?`, learnerId, limit).map(toQuestion).reverse();
-/** What the instructors have to look at, newest first. */
-export const inbox = () => all(`${Q} WHERE q.status <> 'done' ORDER BY q.asked_at DESC LIMIT 200`).map(toQuestion);
+/** What the instructors have to look at: everything still open, then the latest they answered. Newest first in each. */
+export const inbox = () => [
+  ...all(`${Q} WHERE q.status = 'open' ORDER BY q.asked_at DESC`).map(toQuestion),
+  ...all(`${Q} WHERE q.status = 'answered' ORDER BY q.asked_at DESC LIMIT 200`).map(toQuestion),
+];
 
 export interface NewQuestion {
   clientId: string;

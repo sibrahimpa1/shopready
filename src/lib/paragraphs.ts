@@ -4,3 +4,10 @@ export const toParagraphs = (text: string): string[] =>
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
+
+/** A full stop ends a sentence only when a space follows, so "1.5 m" stays whole. The last one may have none. */
+export const toSentences = (text: string): string[] =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);

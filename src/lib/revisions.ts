@@ -7,11 +7,13 @@ import { ITEMS } from "@/content/items";
 import type { LessonPage } from "@/content/lessons";
 import { SKILLS, skillById } from "@/content/skills";
 import { all, get, run, tx } from "./db";
+import { dayOf } from "./dates";
 import { wordDiff, type Piece } from "./diff";
 import { activePermits, PERMIT_TASKS } from "./permits";
 import { pageFor, TASK_SKILL, type Work } from "./practice";
 import { SAFETY_RULES } from "./safety";
 import { approvedPages, Conflict, logEvent, pageById, pageVersion, userById } from "./store";
+import { toSentences } from "./paragraphs";
 import { askTutor, type TutorOutcome } from "./tutor";
 
 export const TASK_NAMES: Record<keyof typeof TASK_SKILL, string> = {
@@ -26,13 +28,14 @@ const taskPage = (k: (typeof TASK_KINDS)[number]) => pageFor({ kind: k } as Work
 
 export const statesSafetyRule = (pageId: string) => SAFETY_RULES.some((r) => r.cite === pageId);
 
-const sentences = (page: Pick<LessonPage, "body">) => page.body.join(" ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+const sentences = (page: Pick<LessonPage, "body">) => page.body.flatMap(toSentences);
+const straight = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
 const STRICT = /supervised|never|do not|don't|must|only|stop|instructor/i;
 
 /** On a page that states a safety rule, every such sentence has to survive word for word. Adding is fine. */
 export function loosened(before: Pick<LessonPage, "body">, after: Pick<LessonPage, "body">): string[] {
-  const kept = new Set(sentences(after));
-  return sentences(before).filter((s) => STRICT.test(s) && !kept.has(s));
+  const kept = new Set(sentences(after).map(straight));
+  return sentences(before).filter((s) => STRICT.test(straight(s)) && !kept.has(straight(s)));
 }
 
 export function draftOf(pageId: string): (LessonPage & { author: string }) | undefined {
@@ -43,6 +46,7 @@ export function draftOf(pageId: string): (LessonPage & { author: string }) | und
 /** Save a draft of a new version. `base` and `draft` say what the writer was looking at. */
 export function propose(pageId: string, input: { base: number; draft: number | null; title: string; body: string[] }, by: string): LessonPage {
   return tx(() => {
+    if (input.body.length === 0) throw new Conflict("A page needs at least a paragraph.");
     const live = pageById(pageId);
     if (!live || live.status !== "approved") throw new Conflict("Only an approved page can be revised.");
     const there = draftOf(pageId);
@@ -73,12 +77,13 @@ export interface AnswerImpact {
   outcome: TutorOutcome;
 }
 
-/** Ask every logged question that used this page again, against the pages as they would be. */
+/** Ask every logged question whose answer, as the learner has it now, uses this page again, against the pages as they would be. */
 async function answersTouched(pageId: string, next: LessonPage[]): Promise<AnswerImpact[]> {
   const now = approvedPages();
   const rows = all(
-    `SELECT q.id, q.question, q.outcome, u.name AS learner FROM questions q JOIN users u ON u.id = q.learner_id
-     WHERE q.kind = 'answer' AND q.status = 'done' AND q.outcome LIKE ? ORDER BY q.asked_at DESC LIMIT 300`,
+    `SELECT q.id, q.question, COALESCE(json_extract(q.correction, '$.outcome'), q.outcome) AS given, u.name AS learner
+     FROM questions q JOIN users u ON u.id = q.learner_id
+     WHERE q.kind = 'answer' AND q.status = 'done' AND given LIKE ? ORDER BY q.asked_at DESC LIMIT 300`,
     `%"pageId":"${pageId}"%`,
   );
   const out: AnswerImpact[] = [];
@@ -86,7 +91,7 @@ async function answersTouched(pageId: string, next: LessonPage[]): Promise<Answe
     const [was, will] = await Promise.all([askTutor(r.question as string, { pages: now }), askTutor(r.question as string, { pages: next })]);
     const text = (o: TutorOutcome) => (o.kind === "answer" ? o.answer : null);
     if (text(was) === text(will)) continue;
-    const given = JSON.parse(r.outcome as string) as TutorOutcome;
+    const given = JSON.parse(r.given as string) as TutorOutcome;
     out.push({ id: r.id as string, learner: r.learner as string, question: r.question as string, before: text(given) ?? "", after: text(will), outcome: will });
   }
   return out;
@@ -164,7 +169,7 @@ export async function approveDraft(pageId: string, input: { version: number; kee
     // The impact was worked out before this lock: make sure it still describes what is being approved.
     if (draftOf(pageId)?.version !== input.version || pageById(pageId)?.version !== seen.page.version) throw new Conflict("This page changed meanwhile. Look at it again.");
     run("UPDATE page_versions SET status = 'superseded' WHERE page_id = ? AND version = ?", pageId, seen.page.version!);
-    run("UPDATE page_versions SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", by, new Date().toISOString().slice(0, 10), pageId, input.version);
+    run("UPDATE page_versions SET status = 'approved', reviewed_by = ?, reviewed_at = ?, live_at = ? WHERE page_id = ? AND version = ?", by, dayOf(Date.now()), new Date().toISOString(), pageId, input.version);
     let results = 0;
     for (const p of practiceOn(pageId)) {
       const keep = input.keep.includes(p.ref);
@@ -182,7 +187,7 @@ export async function approveDraft(pageId: string, input: { version: number; kee
 export function discardDraft(pageId: string, version: number, by: string): void {
   tx(() => {
     if (draftOf(pageId)?.version !== version) throw new Conflict("That draft is no longer the latest one.");
-    run("UPDATE page_versions SET status = 'rejected', reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", by, new Date().toISOString().slice(0, 10), pageId, version);
+    run("UPDATE page_versions SET status = 'rejected', reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", by, dayOf(Date.now()), pageId, version);
     logEvent(by, "draft_discarded", pageId);
   });
 }
@@ -195,7 +200,7 @@ export async function withdraw(pageId: string, version: number, by: string): Pro
     const page = pageById(pageId);
     if (page?.status !== "approved" || page.version !== version) throw new Conflict("This page changed meanwhile. Look at it again.");
     if (draftOf(pageId)) throw new Conflict("Decide on the draft first.");
-    run("UPDATE page_versions SET status = 'rejected', reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", by, new Date().toISOString().slice(0, 10), pageId, version);
+    run("UPDATE page_versions SET status = 'rejected', reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?", by, dayOf(Date.now()), pageId, version);
     const results = run("UPDATE attempts SET state = 'stale' WHERE state = 'counted' AND page_id = ? AND kind <> 'shop'", pageId);
     correct(pageId, answers);
     logEvent(by, "page_rejected", pageId);

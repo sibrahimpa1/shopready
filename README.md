@@ -51,6 +51,7 @@ npm run build && npm start   # http://localhost:3240
 | `SHOPREADY_CODES` | `user-id:code,…` Asks everyone for a code. Without it, anyone can pick a name: that is the demo |
 | `ANTHROPIC_API_KEY` | Lets Claude write the answers and read board photos |
 | `SHOPREADY_MODEL` | Defaults to `claude-opus-5-6` |
+| `TZ` | The shop's time zone, such as `America/Vancouver`. It decides which day is today for sessions. Defaults to the server's own |
 | `DATA_DIR` | Where the SQLite file lives, `./.data` by default |
 
 ```bash
@@ -84,6 +85,7 @@ demo/           the static demo: what stands in for Node and Next.js
 ## Limits
 
 - The lesson pages, questions, people and quiz scores are made up. A real shop needs its own approved material.
+- One session is planned at a time.
 - Practice answers are on the phone so it can grade offline. A determined learner could find them, which is one reason permits need a check in the shop.
 - One server, one SQLite file. Request limits are kept in memory.
 - The estimates use reasonable fixed settings, not ones fitted to real learners.

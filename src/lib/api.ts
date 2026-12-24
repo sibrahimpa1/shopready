@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { Role, User } from "@/content/roster";
 import { readCookie, userFromToken } from "./auth";
 import { allow } from "./limits";
+import { SENDER } from "./sender";
 import { Conflict } from "./store";
 
 export class HttpError extends Error {
@@ -79,6 +80,9 @@ export function route<B = undefined>(opts: Options<B>, fn: (ctx: Ctx<B>) => Resp
       if (req.method !== "GET" && !sameOrigin(req)) throw new HttpError(403, "Open ShopReady itself to do this.");
       const user = userFromToken(readCookie(req.headers.get("cookie")));
       if (!user) throw new HttpError(401, "Sign in first.");
+      // Tabs share a cookie: work queued by one person must not go in under whoever signed in after them.
+      const sender = req.headers.get(SENDER);
+      if (sender && sender !== user.id) throw new HttpError(401, "Someone else is signed in here now.");
       if (opts.role && user.role !== opts.role) throw new HttpError(403, `Only ${opts.role === "instructor" ? "an instructor" : "a learner"} can do this.`);
       if (opts.perMinute && !allow(`${req.method}:${new URL(req.url).pathname}:${user.id}`, opts.perMinute, 60_000))
         throw new HttpError(429, "Too many at once. Try again in a minute.");
