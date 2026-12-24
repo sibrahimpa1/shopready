@@ -2,6 +2,7 @@
 import { roster } from "@/content/roster";
 import { seedPages } from "@/content/lessons";
 import { run } from "./db";
+import { seedPractice } from "./seed-practice";
 
 const DAY = 86_400_000;
 
@@ -25,4 +26,5 @@ export function seed(now = Date.now()): void {
       "INSERT INTO questions (id, client_id, learner_id, question, asked_at, kind, outcome, near, status) VALUES (?,?,?,?,?,'escalate',?,?,'open')",
       id, id, learner, q, ago(days), JSON.stringify({ kind: "escalate", reason: "no_approved_source", nearMiss: [], coverage: 0 }), JSON.stringify(near),
     );
+  seedPractice(now);
 }

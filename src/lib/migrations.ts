@@ -35,4 +35,17 @@ export const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
       );
       CREATE TABLE events (id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, type TEXT NOT NULL, detail TEXT);
     `),
+  (db) =>
+    db.exec(`
+      CREATE TABLE attempts (
+        id TEXT PRIMARY KEY, learner_id TEXT NOT NULL REFERENCES users(id),
+        skill TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, work TEXT NOT NULL,
+        page_id TEXT, page_version INTEGER,
+        at TEXT NOT NULL, received_at TEXT NOT NULL,
+        correct INTEGER NOT NULL, assisted INTEGER NOT NULL, detail TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('counted','stale','void')), by_name TEXT
+      );
+      CREATE INDEX attempts_learner ON attempts(learner_id, at);
+      CREATE INDEX attempts_page ON attempts(page_id, state);
+    `),
 ];

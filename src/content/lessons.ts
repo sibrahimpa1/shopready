@@ -49,6 +49,14 @@ export const lessons: Lesson[] = [
     minutes: 25,
   },
   {
+    id: "E3",
+    trade: "electrical",
+    code: "E3",
+    title: "Finding a wiring fault",
+    summary: "Continuity testing on a locked-out board, and narrowing a fault down.",
+    minutes: 20,
+  },
+  {
     id: "P1",
     trade: "plumbing",
     code: "P1",
@@ -63,6 +71,14 @@ export const lessons: Lesson[] = [
     title: "Plumbing shop safety",
     summary: "Hot work, gas and the rules for the plumbing bays.",
     minutes: 10,
+  },
+  {
+    id: "P3",
+    trade: "plumbing",
+    code: "P3",
+    title: "Finding a drain fault",
+    summary: "Reading smells, slow drains and leaks, and checking one thing at a time.",
+    minutes: 15,
   },
 ];
 
@@ -203,6 +219,34 @@ export const seedPages: LessonPage[] = [
     ],
   },
 
+  // ---------- E3 Wiring faults ----------
+  {
+    id: "E3-1",
+    lessonId: "E3",
+    page: 1,
+    title: "Continuity testing",
+    status: "approved",
+    ...R,
+    body: [
+      "A continuity tester shows whether two points are joined by copper. It is only for a de-energized board: lock out, test for dead, disconnect the supply and take the lamp out before you start.",
+      "Put the tester on both ends of one conductor. A reading means the conductor is whole. No reading means it is broken somewhere along its length.",
+      "Check a single-pole switch across its two brass screws. It should be open when off and closed when on. Open both ways or closed both ways means the switch is bad.",
+    ],
+  },
+  {
+    id: "E3-2",
+    lessonId: "E3",
+    page: 2,
+    title: "Narrowing down a wiring fault",
+    status: "approved",
+    ...R,
+    body: [
+      "Start from the symptom. A light that never comes on has an open in its path. A light that stays on has a switch that never opens. A breaker that trips when the switch goes on has the switch leg touching neutral or bond.",
+      "Pick the test that rules out about half of what is left, not the one closest to your hand. Write down every reading.",
+      "You have found the fault when it is the only one that explains the symptom and every reading. If two still fit, test again before you take anything apart.",
+    ],
+  },
+
   // ---------- P1 Sink drain ----------
   {
     id: "P1-1",
@@ -291,6 +335,33 @@ export const seedPages: LessonPage[] = [
     body: [
       "Wear safety glasses and gloves when cutting pipe or using primer and cement. Keep primer and cement containers closed when not in use and work with the bay ventilation on.",
       "Wipe up water on the floor immediately; a wet floor is the most common injury in the plumbing bay.",
+    ],
+  },
+
+  // ---------- P3 Drain faults ----------
+  {
+    id: "P3-1",
+    lessonId: "P3",
+    page: 1,
+    title: "What a drain symptom tells you",
+    status: "approved",
+    ...R,
+    body: [
+      "A sewer smell means the trap has lost its water. The usual causes are a missing vent, a blocked vent or an S-trap. A gurgle while the sink empties points the same way.",
+      "A sink that empties slowly has something in the way or a trap arm that falls the wrong way. A level on the arm tells you which.",
+      "Water in the cabinet comes from a slip joint. Dry every joint, run the water and touch each one with a dry paper towel.",
+    ],
+  },
+  {
+    id: "P3-2",
+    lessonId: "P3",
+    page: 2,
+    title: "Checking a drain in order",
+    status: "approved",
+    ...R,
+    body: [
+      "Look before you loosen. Check the water in the trap, the fitting at the wall and the slope of the arm while everything is still together.",
+      "Change one thing, then run the leak test again. If you change two, you won't know which one fixed it.",
     ],
   },
 ];
