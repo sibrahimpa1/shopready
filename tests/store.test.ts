@@ -50,7 +50,8 @@ describe("store", () => {
     expect(get("SELECT COUNT(*) AS n FROM users WHERE name = 'x'")!.n).toBe(0);
   });
 
-  it("two processes writing at once lose nothing", async () => {
+  // The demo keeps its database in the page, not in a file; e2e/demo.mts does this with two tabs.
+  it.skipIf(process.env.SHOPREADY_TEST_ENGINE === "demo")("two processes writing at once lose nothing", async () => {
     db();
     const script = `
       const { DatabaseSync } = require("node:sqlite");

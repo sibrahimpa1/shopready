@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { User } from "@/content/roster";
 import type { SkillId } from "@/content/skills";
+import { at } from "@/lib/base";
 import { estimateAll, type Attempt, type Estimates } from "@/lib/mastery";
 import { dismiss, flush, put, readOutbox, SERVER_OUTBOX, startOutbox, subscribe, type Outbox } from "@/lib/outbox";
 import { grade, pageFor, type Grade, type Work } from "@/lib/practice";
@@ -58,7 +59,7 @@ export function LearnerApp({ state, children }: { state: LearnerState; children:
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker
-      .register("/sw.js")
+      .register(at("/sw.js"))
       .then(async () => {
         const reg = await navigator.serviceWorker.ready;
         const urls = performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.startsWith(location.origin) && u.includes("/_next/static/"));

@@ -2,6 +2,8 @@
 
 A phone app that gets trades beginners ready for the electrical and plumbing shop, and the console their instructors run it from.
 
+**[Open the live demo](https://sibrahimpa1.github.io/shopready/)**
+
 ![Four phone screens: today, wiring a switch loop, finding a fault, asking a question](docs/screenshots/phones.png)
 
 **Learners** practise what they need next, wire a switch loop and build a drain on a simulated bench, find hidden faults by testing, and ask questions. Practice and lessons work without signal, and what they did or asked is sent later.
@@ -53,6 +55,16 @@ npm test            # rules, grading, permits, planning, access, storage
 npm run e2e         # the main flows in a real browser, with accessibility checks
 ```
 
+## The live demo
+
+```bash
+npm run demo         # builds demo-dist/, plain files for GitHub Pages
+npm run demo:serve   # http://localhost:3241/shopready/
+npm run demo:e2e     # the same flows as npm run e2e, plus tabs, offline and updates
+```
+
+The demo runs the app's own pages, API routes and engine in the browser, on SQLite compiled to WebAssembly. What you do is saved in that browser. Open a learner and an instructor in two tabs and each sees what the other does. There is no model in it: answers are quoted from the approved pages, and photos go to the instructor. Every unit test runs on this setup as well as on the server's. (`demo/`)
+
 ## How it fits together
 
 Next.js and React on the SQLite built into Node. Grading, mastery and planning are plain functions shared by the phone, the console and the server, which is why practice works offline and the server can still check every result.
@@ -63,6 +75,7 @@ src/lib         the engine: grading, mastery, permits, planner, revisions, tutor
 src/app         pages and API routes; every route goes through src/lib/api.ts
 src/components  the two apps
 public/sw.js    offline copies of the learner pages
+demo/           the static demo: what stands in for Node and Next.js
 ```
 
 ## Limits

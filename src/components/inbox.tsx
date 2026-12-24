@@ -58,8 +58,7 @@ export function Inbox({ items, now }: { items: InboxItem[]; now: number }) {
           {q.learner}, {ago(q.askedAt, now)}. <span className={q.kind === "supervised" ? "font-semibold text-stop" : ""}>{WHY[q.kind]}</span>
         </p>
         <h2 className="mt-1 text-xl font-semibold">{q.question}</h2>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {q.kind === "photo" && <img src={`/api/questions/${q.id}/photo`} alt={`Board photo from ${q.learner}`} className="mt-4 max-h-[420px] rounded" />}
+        {q.kind === "photo" && <Photo key={q.id} id={q.id} alt={`Board photo from ${q.learner}`} />}
         {q.status === "answered" ? (
           <div className="mt-5">
             <p className="text-base">{q.answer}</p>
@@ -109,4 +108,24 @@ export function Inbox({ items, now }: { items: InboxItem[]; now: number }) {
       </section>
     </div>
   );
+}
+
+function Photo({ id, alt }: { id: string; alt: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let url: string | undefined;
+    let gone = false;
+    fetch(`/api/questions/${id}/photo`)
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then((b) => !gone && setSrc((url = URL.createObjectURL(b))))
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id]);
+  if (failed) return <p className="mt-4 text-mute">The photo didn&apos;t load.</p>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return src && <img src={src} alt={alt} className="mt-4 max-h-[420px] rounded" />;
 }

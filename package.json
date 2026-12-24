@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "tsx e2e/flows.mts",
-    "screenshots": "tsx scripts/screenshots.mts"
+    "screenshots": "tsx scripts/screenshots.mts",
+    "demo": "tsx demo/build.mts",
+    "demo:serve": "tsx demo/serve.ts",
+    "demo:e2e": "E2E_TARGET=demo tsx e2e/flows.mts && tsx e2e/demo.mts"
   },
   "engines": {
     "node": ">=22.13"
@@ -31,9 +34,11 @@
     "@types/react-dom": "^19.3.0",
     "axe-core": "^4.14.1",
     "playwright-core": "^1.65.0",
+    "sql.js": "^1.17.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

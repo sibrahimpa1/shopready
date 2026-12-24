@@ -1,4 +1,4 @@
-/** The main flows in a real browser against the production build. Run: npm run build && npm run e2e */
+/** The main flows in a real browser. Run: npm run build && npm run e2e, or npm run demo && npm run demo:e2e for the static demo. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Page } from "playwright-core";
@@ -19,9 +19,9 @@ const step = async (name: string, fn: () => Promise<void>) => {
   }
 };
 const signIn = async (page: Page, name: string) => {
-  await page.goto(app.base, { waitUntil: "networkidle" });
+  await page.goto(app.sheet, { waitUntil: "networkidle" });
   await page.getByRole("button", { name }).click();
-  await page.waitForURL(/\/(learn|instructor)$/);
+  await page.waitForURL(/\/(learn|instructor)\/?$/);
 };
 const point = (page: Page, id: string) => page.locator(`[data-point="${id}"]`);
 const join = async (page: Page, a: string, b: string) => {
@@ -203,7 +203,7 @@ await step("change a page: see what rests on it, approve, and the learner gets t
 await step("on a phone with no signal: practise, ask, and it all goes out on reconnect", async () => {
   const phone = await app.open({ phone: true });
   await signIn(phone.page, "Grace Obi");
-  await phone.page.waitForFunction(async () => !!(await (await caches.open("shopready-pages-v4")).match("/learn/practice/drain-faults")));
+  await app.saved(phone.page);
   await phone.page.waitForTimeout(1500);
   await phone.offline(true);
   for (const p of ["/learn", "/learn/lesson/E3", "/learn/practice/wire-loop", "/learn/practice/questions"]) {

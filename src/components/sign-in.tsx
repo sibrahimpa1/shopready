@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { User } from "@/content/roster";
+import { at } from "@/lib/base";
 import { forgetDevice } from "@/lib/device";
 import { Bolt } from "./shell";
 
@@ -16,7 +17,7 @@ export function SignIn({ people, need }: { people: User[] | null; need?: "learne
       const data = await res.json();
       if (!res.ok) return setError(data.error);
       await forgetDevice();
-      location.assign(data.home);
+      location.assign(at(data.home));
     } catch {
       setError("No connection. Try again.");
     } finally {

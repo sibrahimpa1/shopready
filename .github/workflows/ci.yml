@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       matrix:
         node: [22, 24]
@@ -30,5 +30,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - run: npm run demo
+      - run: npm run demo:e2e
         env:
           CHROME_PATH: /usr/bin/google-chrome
