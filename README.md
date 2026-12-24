@@ -20,10 +20,13 @@ A phone app that gets trades beginners ready for the electrical and plumbing sho
 - **Fixes by impact.** The overview ranks skills by how many learners need them and how many locked skills they would open. (`src/lib/health.ts`)
 - **The bench is simulated, not matched to a key.** The wiring task works out which conductors are live with the switch off and on, so any correct wiring passes and a wrong one shows what it would do. (`src/lib/circuit.ts`, `src/lib/drain.ts`)
 - **Fault finding is graded on the reasoning.** A right answer only counts when the tests made rule out every other fault. (`src/lib/diagnose.ts`)
+- **Replay.** The phone sends every step, so an instructor can watch a wiring, drain or fault attempt again. It opens where it went wrong and lists who else made the same slip. Learners can step through their own loop and carry on from any point. (`src/lib/replay.ts`)
 - **Offline first.** The phone grades at once and queues the raw answers. The server grades them again, stores each once, and says so when a page changed in between. (`src/lib/outbox.ts`, `src/lib/attempts.ts`)
 - **Permits can't be talked into.** Requirements are worked out on the server with no override. A permit ends on time, and stops if the learner misses one of its skills or a page behind it changes. (`src/lib/permits.ts`)
 - **Session planner.** It tries every set of stations the shop can staff, seats people optimally in each, and plans later blocks on what earlier ones should teach. (`src/lib/planner.ts`)
 - **Changing a page re-checks what rests on it.** The reviewer sees the difference, the answers it changes, and the practice and permits it affects. Learners get the correction. (`src/lib/revisions.ts`)
+
+![A replay: the joint that left the lamp holder live, with every step beside it](docs/screenshots/replay.png)
 
 ![The session planner: who goes to which station in each block](docs/screenshots/session.png)
 
@@ -85,6 +88,7 @@ demo/           the static demo: what stands in for Node and Next.js
 ## Limits
 
 - The lesson pages, questions, people and quiz scores are made up. A real shop needs its own approved material.
+- A replay shows what was sent. A step the learner took back with Undo isn't in it.
 - One session is planned at a time.
 - Practice answers are on the phone so it can grade offline. A determined learner could find them, which is one reason permits need a check in the shop.
 - One server, one SQLite file. Request limits are kept in memory.

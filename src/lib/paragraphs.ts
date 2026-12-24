@@ -11,3 +11,5 @@ export const toSentences = (text: string): string[] =>
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
+
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

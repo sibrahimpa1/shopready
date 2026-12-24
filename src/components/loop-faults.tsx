@@ -1,15 +1,10 @@
 "use client";
 import { Lock } from "lucide-react";
 import { useState } from "react";
-import { LOOP_MODEL, loopTest, POINT_IDS, POINTS, readLoopTest, SOLUTION, type Point } from "@/lib/circuit";
+import { describeTest, LOOP_MODEL, loopTest, POINT_IDS, POINTS, readLoopTest, SOLUTION, type Point } from "@/lib/circuit";
+import { cap } from "@/lib/paragraphs";
 import { Bench, Board } from "./board";
 import { FaultPanel, useFault } from "./fault-bench";
-import { cap } from "./wire-loop";
-
-function describe(test: string): string {
-  const { a, b, on } = readLoopTest(test)!;
-  return `${cap(POINTS[a].name)} to ${POINTS[b].name}, switch ${on ? "on" : "off"}`;
-}
 
 export function LoopFaults() {
   const bench = useFault("loop-fault", LOOP_MODEL);
@@ -61,7 +56,7 @@ export function LoopFaults() {
       <FaultPanel
         m={LOOP_MODEL}
         bench={bench}
-        describe={describe}
+        describe={describeTest}
         onHint={(t) => {
           setOn(readLoopTest(t)!.on);
           setPicked(null);

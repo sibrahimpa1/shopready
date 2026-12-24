@@ -55,7 +55,16 @@ function workFor(skill: SkillId, history: Attempt[], right: boolean): Work {
   if (skill === "e-loop" && (!hands || asked)) {
     const joints: Step[] = SOLUTION.map(([a, b]) => ({ do: "join", a, b }));
     const tape: Step[] = [{ do: "tape", at: "W1" }, { do: "tape", at: "W2" }];
-    return { kind: "loop", steps: right ? [...joints, ...tape] : [...joints, tape[0]] };
+    if (right) return { kind: "loop", steps: [...joints, ...tape] };
+    const short: Step[] = [{ do: "join", a: "SB", b: "SW" }, { do: "part", a: "SB", b: "SW" }];
+    const neutral: Step[] = ([["SB", "LB"], ["SW", "W1"], ["B1", "LS"]] as const).map(([a, b]) => ({ do: "join", a, b }));
+    const wrong: Step[][] = [
+      [...joints, tape[0]], // forgot the tape in the switch box
+      [joints[3], ...short, ...joints.filter((_, i) => i !== 3), ...tape], // crossed line and neutral, then put it right
+      [...neutral, ...joints.slice(3)], // put the switch on the neutral
+      [...joints.slice(0, 6), ...tape], // left the green screw off
+    ];
+    return { kind: "loop", steps: wrong[history.length % wrong.length] };
   }
   if (skill === "p-drain" && (!hands || asked)) return { kind: "drain", parts: ["tailpiece", "p-trap", "trap-arm", "san-tee"], slope: "wall", washer: right ? "fitting" : "nut" };
   if (skill === "e-fault" || skill === "p-fault") {

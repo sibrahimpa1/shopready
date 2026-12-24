@@ -4,6 +4,7 @@
  * out from which points end up connected, not matched against one "right" picture.
  */
 import type { Fault, FaultModel } from "./diagnose";
+import { cap } from "./paragraphs";
 
 export const POINTS = {
   SB: { name: "supply black", box: "light", kind: "black" },
@@ -169,6 +170,11 @@ export function readLoopTest(test: string): { a: Point; b: Point; on: boolean } 
   const m = /^([A-Z0-9]{2})-([A-Z0-9]{2}):(on|off)$/.exec(test);
   if (!m || !(m[1] in POINTS) || !(m[2] in POINTS) || m[1] === m[2]) return null;
   return { a: m[1] as Point, b: m[2] as Point, on: m[3] === "on" };
+}
+
+export function describeTest(test: string): string {
+  const { a, b, on } = readLoopTest(test)!;
+  return `${cap(POINTS[a].name)} to ${POINTS[b].name}, switch ${on ? "on" : "off"}`;
 }
 
 export const LOOP_MODEL: FaultModel = {

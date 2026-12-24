@@ -4,6 +4,7 @@ import { skillById, type SkillId } from "@/content/skills";
 import { all, get, run, tx, type Row } from "./db";
 import { estimateAll, type Attempt, type AttemptKind } from "./mastery";
 import { grade, pageFor, Work, type Grade } from "./practice";
+import { slipOf } from "./replay";
 import { approvedPages, Conflict, logEvent, stillGood, userById } from "./store";
 
 export const SyncOp = z.object({
@@ -102,3 +103,28 @@ export function undoShopCheck(id: string, by: string, now = Date.now()): void {
 }
 
 const gradeOf = (r: Row): Grade => ({ skill: r.skill as SkillId, ref: r.ref as string, correct: r.correct === 1, assisted: r.assisted === 1, detail: r.detail as string });
+
+export interface Recorded {
+  id: string;
+  learner: string;
+  skill: SkillId;
+  at: string;
+  work: Work;
+  same: { id: string; learner: string }[]; // others whose latest slip on this task was the same one
+}
+
+/** One bench attempt with everything done in it. Questions and shop checks have no steps to show. */
+export function recorded(id: string, now = Date.now()): Recorded | null {
+  const r = get("SELECT a.*, u.name FROM attempts a JOIN users u ON u.id = a.learner_id WHERE a.id = ? AND a.state <> 'void' AND a.kind NOT IN ('item', 'shop')", id);
+  if (!r) return null;
+  const work = JSON.parse(r.work as string) as Work;
+  const slip = slipOf(work);
+  const latest = new Map<string, Recorded["same"][number]>();
+  if (slip)
+    for (const o of all(
+      "SELECT a.id, a.learner_id, a.work, u.name FROM attempts a JOIN users u ON u.id = a.learner_id WHERE a.kind = ? AND a.correct = 0 AND a.state <> 'void' AND a.learner_id <> ? AND a.at >= ? ORDER BY a.at",
+      r.kind as string, r.learner_id as string, new Date(now - 30 * 86_400_000).toISOString(),
+    ))
+      if (slipOf(JSON.parse(o.work as string) as Work) === slip) latest.set(o.learner_id as string, { id: o.id as string, learner: o.name as string });
+  return { id, learner: r.name as string, skill: r.skill as SkillId, at: r.at as string, work, same: [...latest.values()].reverse() };
+}

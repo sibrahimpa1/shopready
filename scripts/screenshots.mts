@@ -66,6 +66,13 @@ await page.getByRole("button", { name: /^Isla Fraser, Wire a switch loop:/ }).cl
 await page.getByRole("region", { name: "Board" }).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
 await page.mouse.move(0, 0);
 await page.screenshot({ path: `${OUT}/board.png` });
+await page.getByRole("button", { name: /^Kim Nguyen, Wire a switch loop:/ }).click();
+await page.getByText(/^\d earlier$/).first().click();
+await page.getByRole("button", { name: /^Replay: The lamp holder/ }).first().click();
+await page.getByRole("dialog").getByRole("list", { name: "Steps" }).waitFor();
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${OUT}/replay.png` });
+await page.keyboard.press("Escape");
 await go("/instructor/session");
 await page.screenshot({ path: `${OUT}/session.png` });
 await go("/instructor/materials");

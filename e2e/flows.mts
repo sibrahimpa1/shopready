@@ -53,6 +53,15 @@ await step("wire a loop: a dangerous joint is called out, undone, and the rest w
   for (const [a, b] of SOLUTION) await join(page, a, b);
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByText(/The white carries line/).waitFor();
+  // Back to before the bond went on, then forward again.
+  await page.getByRole("button", { name: "Step through" }).click();
+  const steps = page.getByRole("dialog", { name: "Step through" });
+  await steps.getByText("Checked: 1 to fix").first().waitFor();
+  await steps.getByLabel("Step", { exact: true }).fill("5");
+  await steps.getByText(`6/${SOLUTION.length + 1}`).waitFor();
+  await steps.getByRole("button", { name: "Carry on from here" }).click();
+  await steps.waitFor({ state: "detached" });
+  await join(page, ...SOLUTION[6]);
   await page.getByRole("button", { name: /Tape white, light/ }).click();
   await page.getByRole("button", { name: /Tape white, switch/ }).click();
   await page.reload({ waitUntil: "networkidle" });
@@ -152,6 +161,29 @@ await step("a shop check moves the board, and can be undone", async () => {
   await page.getByText("Wired it clean, taped both ends").waitFor({ state: "detached" });
 });
 
+await step("replay a learner's attempt, then the same slip by someone else", async () => {
+  await page.getByRole("button", { name: /^Kim Nguyen, Wire a switch loop:/ }).click();
+  await page.getByRole("button", { name: /^Replay: The white carries line/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Replay" });
+  await dialog.getByRole("heading", { name: "Kim Nguyen" }).waitFor();
+  await dialog.getByText("Checked: 1 to fix").first().waitFor(); // opens where it went wrong
+  await dialog.getByRole("button", { name: "Play" }).click();
+  await dialog.getByText(`3/${SOLUTION.length + 1}`).waitFor();
+  await dialog.getByRole("button", { name: "Pause" }).click();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.match((await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) ?? "", /^Replay: /);
+
+  await page.getByRole("button", { name: /^Hassan .*, Build a sink drain:/ }).click();
+  await page.getByRole("button", { name: /^Replay: The washers are backwards/ }).first().click();
+  await dialog.getByText("Ran water: 1 to fix").first().waitFor();
+  await dialog.getByRole("button", { name: /^Replay Ben/ }).click();
+  await dialog.getByRole("heading", { name: /^Ben/ }).waitFor();
+  await dialog.getByRole("button", { name: /^Replay Hassan/ }).waitFor();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.waitFor({ state: "detached" });
+});
+
 await step("a permit needs everything in place, then shows up for the learner", async () => {
   for (const seen of ["Wired it clean, taped both ends", "Again, without help"]) {
     await page.getByRole("button", { name: /^Amara Diallo, Wire a switch loop:/ }).click();
@@ -244,6 +276,14 @@ await step("every page passes the accessibility rules and fits the screen", asyn
         const wide = await view.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert.ok(wide <= 0, `${p} is ${wide}px too wide at ${width}`);
         if (p === "/instructor/session") assert.deepEqual(await view.page.locator("main [role=alert]").allInnerTexts(), []);
+        if (p === "/instructor") {
+          // With a replay open over it.
+          await view.page.getByRole("button", { name: /^Kim Nguyen, Wire a switch loop:/ }).click();
+          await view.page.getByRole("button", { name: /^Replay: / }).first().click();
+          await view.page.getByRole("dialog").getByRole("list", { name: "Steps" }).waitFor();
+          const over = await view.page.getByRole("dialog").evaluate((d) => Math.max(d.scrollWidth - d.clientWidth, d.getBoundingClientRect().right - innerWidth, d.getBoundingClientRect().bottom - innerHeight));
+          assert.ok(over <= 0, `the replay is ${over}px too big at ${width}`);
+        }
         await view.page.evaluate(axe);
         const found = await view.page.evaluate(async () => {
           const r = await (window as unknown as { axe: { run(o: object): Promise<{ violations: { id: string; nodes: { target: unknown }[] }[] }> } }).axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] });

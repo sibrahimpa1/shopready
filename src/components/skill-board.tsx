@@ -1,5 +1,5 @@
 "use client";
-import { ClipboardCheck, Droplets, Grid3x3, KeyRound, Lock, ShieldCheck, Zap } from "lucide-react";
+import { ClipboardCheck, Droplets, Grid3x3, KeyRound, Lock, Play, ShieldCheck, Zap } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SkillId } from "@/content/skills";
 import { skillById } from "@/content/skills";
@@ -7,6 +7,7 @@ import { READY, type State } from "@/lib/mastery";
 import type { Permit, PermitTask, Requirement } from "@/lib/permits";
 import { ago, ClockTime, day, STATE_WORD, StateBadge, StateMark } from "./bits";
 import { AreaChart } from "./charts";
+import { RecordedReplay } from "./replay";
 import { Alert, Avatar, CardHead } from "./ui";
 import { useSend } from "./use-send";
 
@@ -15,7 +16,7 @@ interface CellData {
   dueAt?: string;
   blockedBy: SkillId[];
   line: { t: number; p: number }[]; // the estimate over time
-  trail: { id: string; at: string; correct: boolean; detail: string; by?: string; assisted: boolean }[];
+  trail: { id: string; at: string; correct: boolean; detail: string; by?: string; assisted: boolean; steps: boolean }[];
 }
 export interface BoardLearner {
   id: string;
@@ -56,7 +57,7 @@ export function SkillBoard({ learners, skills, tasks, me, now, at, setAt }: { le
 
   return (
     <div className="grid items-start gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
-      <section className="card overflow-hidden" aria-label="Board">
+      <section className="card overflow-hidden xl:sticky xl:top-22" aria-label="Board">
         <div className="pad border-b border-line !py-4">
           <CardHead icon={<Grid3x3 size={13} />} title="Skills by learner">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute">
@@ -165,6 +166,7 @@ export const worst = (l: BoardLearner, skills: Column[]) => (skills.find((s) => 
 function SkillPanel({ who, skill, me, now }: { who: BoardLearner; skill: SkillId; me: string; now: number }) {
   const { send, busy, error } = useSend();
   const [seen, setSeen] = useState("");
+  const [replay, setReplay] = useState<string | null>(null);
   const cell = who.skills[skill];
   const note = cell.state === "ready" ? `Ready until ${day(cell.dueAt!)}` : cell.state === "locked" ? `Needs ${cell.blockedBy.map((b) => skillById(b)!.short.toLowerCase()).join(" and ")}` : STATE_WORD[cell.state];
 
@@ -181,6 +183,11 @@ function SkillPanel({ who, skill, me, now }: { who: BoardLearner; skill: SkillId
           {ago(t.at, now)}
           {t.assisted ? ", with a hint" : ""}
         </span>
+        {t.steps && (
+          <button onClick={() => setReplay(t.id)} className="link mt-0.5 inline-flex min-h-7 items-center gap-1.5 text-sm" aria-label={`Replay: ${t.detail}`}>
+            <Play size={13} aria-hidden="true" /> Replay
+          </button>
+        )}
       </span>
       {t.by === me && now - Date.parse(t.at) < 86_400_000 && (
         <button disabled={busy} onClick={() => send(`/api/shop-checks/${t.id}`, {}, "DELETE")} className="link shrink-0 text-sm">
@@ -223,6 +230,7 @@ function SkillPanel({ who, skill, me, now }: { who: BoardLearner; skill: SkillId
           <ol className="divide-y divide-line">{cell.trail.slice(3).map(line)}</ol>
         </details>
       )}
+      {replay && <RecordedReplay id={replay} now={now} onClose={() => setReplay(null)} />}
       <label className="mt-4 grid gap-1.5 font-semibold">
         Seen in the shop
         <textarea value={seen} onChange={(e) => setSeen(e.target.value)} rows={2} maxLength={300} placeholder="What did they do?" className="field font-normal" />

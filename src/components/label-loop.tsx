@@ -3,17 +3,15 @@ import { Camera, Tags } from "lucide-react";
 import { useRef, useState } from "react";
 import { BOARD, checkBoard, WIRE_LABELS, type WireLabel } from "@/lib/activities";
 import { SOLUTION, type Point } from "@/lib/circuit";
+import { cap } from "@/lib/paragraphs";
+import { POINT_OF, SHORT } from "@/lib/replay";
 import { SENDER } from "@/lib/sender";
 import { PageLink } from "./bits";
 import { Bench, Board, Verdict } from "./board";
 import { useLearner } from "./learner";
 import { CardHead } from "./ui";
-import { cap } from "./wire-loop";
 
-// The label task names conductors by box; the board drawing names them by cable.
-const POINT_OF: Record<string, Point> = { L1: "SB", L2: "SW", L3: "W1", L4: "B1", L5: "SG", S1: "W2", S2: "B2", S3: "G2" };
 const WIRE_AT = Object.fromEntries(Object.entries(POINT_OF).map(([w, p]) => [p, w])) as Record<Point, string>;
-const SHORT: Record<WireLabel, string> = { line: "Line", neutral: "Neutral", "switch leg": "Switch leg", "re-identified line": "Re-id line", bond: "Bond" };
 
 export function LabelLoop() {
   const { submit, me } = useLearner();

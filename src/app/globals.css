@@ -350,6 +350,21 @@
     outline: 3px solid rgb(194 65 12 / 0.2);
     outline-offset: 0;
   }
+  .sheet {
+    width: min(960px, 100vw - 32px);
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    color: inherit;
+    background: #fff;
+    box-shadow: var(--shadow-pop);
+  }
+  .sheet::backdrop {
+    background: rgb(28 22 19 / 0.45);
+  }
   .link {
     font-weight: 600;
     color: var(--color-accent-ink);
@@ -381,6 +396,15 @@
   }
 }
 
+@media (max-width: 767px) {
+  .sheet {
+    width: 100vw;
+    max-height: calc(100dvh - 24px);
+    margin-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
 @media (min-width: 768px) {
   .pad {
     padding: 22px 24px;
@@ -392,6 +416,9 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .settle {
+    animation: settle 0.18s ease-out both;
+  }
+  .sheet[open] {
     animation: settle 0.18s ease-out both;
   }
   @keyframes settle {

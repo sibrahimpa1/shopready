@@ -1,7 +1,7 @@
 "use client";
 import { ChevronLeft, CircleAlert, CircleCheck } from "lucide-react";
 import Link from "next/link";
-import { POINTS, type Joint, type Point } from "@/lib/circuit";
+import { POINT_IDS, POINTS, type Joint, type Point } from "@/lib/circuit";
 
 /** Where everything sits on the practice board, in a 400 x 536 drawing. */
 export const AT: Record<Point, [number, number]> = {
@@ -56,20 +56,23 @@ export function Board({
   tape,
   switchOn = false,
   lamp,
-  points,
+  points = POINT_IDS,
   look,
   onPoint,
+  picture,
 }: {
   joints: Joint[];
   tape: ("W1" | "W2")[];
   switchOn?: boolean;
   lamp: "out" | "off" | "lit";
-  points: Point[];
   look: (p: Point) => PointLook;
-  onPoint: (p: Point) => void;
-}) {
+} & ({ points: Point[]; onPoint: (p: Point) => void; picture?: undefined } | { points?: undefined; onPoint?: undefined; picture: string })) {
+  const Tag = onPoint ? "button" : "span"; // a replay only shows them
   return (
-    <div className="relative mx-auto aspect-[400/536] w-full max-w-[min(600px,calc((100dvh-250px)*0.746))] min-w-[min(100%,340px)] select-none overflow-hidden rounded bg-[radial-gradient(90%_70%_at_50%_30%,#fffdfa,#f6eee5)] shadow-[inset_0_0_0_1px_#efe8e0]">
+    <div
+      {...(picture === undefined ? {} : { role: "img", "aria-label": picture })}
+      className={`relative mx-auto aspect-[400/536] w-full ${picture === undefined ? "max-w-[min(600px,calc((100dvh-250px)*0.746))] min-w-[min(100%,340px)]" : "max-w-[min(480px,calc((100dvh-270px)*0.746))] min-w-[min(100%,260px)]"} select-none overflow-hidden rounded bg-[radial-gradient(90%_70%_at_50%_30%,#fffdfa,#f6eee5)] shadow-[inset_0_0_0_1px_#efe8e0]`}
+    >
       <svg viewBox="0 0 400 536" className="absolute inset-0 h-full w-full" aria-hidden="true">
         {/* cables */}
         <path d="M-4 146H34" stroke="#b9ada2" strokeWidth="20" />
@@ -117,18 +120,15 @@ export function Board({
         const [x, y] = AT[p];
         const ring = l.tone === "picked" ? "ring-4 ring-accent" : l.tone === "bad" ? "ring-4 ring-bad" : l.tone === "good" ? "ring-4 ring-good" : "ring-3 ring-white shadow-[0_3px_8px_rgb(60_35_15/0.3)]";
         return (
-          <button
+          <Tag
             key={p}
-            data-point={p}
-            onClick={() => onPoint(p)}
-            aria-label={`${POINTS[p].name}${l.text ? `, ${l.text}` : ""}`}
-            aria-pressed={l.tone === "picked"}
+            {...(onPoint && { "data-point": p, onClick: () => onPoint(p), "aria-label": `${POINTS[p].name}${l.text ? `, ${l.text}` : ""}`, "aria-pressed": l.tone === "picked" })}
             className="group absolute grid h-14 w-16 -translate-x-1/2 -translate-y-[18px] justify-items-center sm:h-16"
             style={{ left: `${x / 4}%`, top: `${y / 5.36}%` }}
           >
             <span className={`h-8 w-8 rounded-full border border-ink/40 transition-transform group-hover:scale-110 sm:h-9 sm:w-9 ${ring}`} style={{ background: FILL[POINTS[p].kind] }} />
             <span className={`mt-1 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold leading-[17px] ${l.text ? "bg-ink text-white" : "bg-white/90"}`}>{l.text ?? LABEL[p]}</span>
-          </button>
+          </Tag>
         );
       })}
     </div>

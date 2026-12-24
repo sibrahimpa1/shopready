@@ -1,10 +1,12 @@
 "use client";
-import { Cable, TriangleAlert, X } from "lucide-react";
+import { Cable, Footprints, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { build, gradeLoop, POINT_IDS, POINTS, slip, type Finding, type Point, type Step } from "@/lib/circuit";
+import { cap } from "@/lib/paragraphs";
 import { PageLink } from "./bits";
 import { Bench, Board, Verdict } from "./board";
 import { useLearner } from "./learner";
+import { OwnReplay } from "./replay";
 import { CardHead } from "./ui";
 
 const DRAFT = "shopready.draft.loop";
@@ -15,6 +17,7 @@ export function WireLoop() {
   const [picked, setPicked] = useState<Point | null>(null);
   const [danger, setDanger] = useState<Finding | null>(null);
   const [checked, setChecked] = useState<ReturnType<typeof gradeLoop> | null>(null);
+  const [replay, setReplay] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
   const board = build(steps);
 
@@ -57,6 +60,13 @@ export function WireLoop() {
     setChecked(gradeLoop(steps));
     setPicked(null);
     requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest" }));
+  }
+  /** Back to how the board was after that many steps. */
+  function resume(n: number) {
+    setReplay(false);
+    setPicked(null);
+    setDanger(slip(build(steps.slice(0, n - 1)), steps[n - 1]));
+    keep(steps.slice(0, n));
   }
   function restart() {
     setDanger(null);
@@ -137,8 +147,12 @@ export function WireLoop() {
               </li>
             ))}
           </ul>
+          <button onClick={() => setReplay(true)} className="btn mt-4">
+            <Footprints size={16} aria-hidden="true" /> Step through
+          </button>
         </div>
       )}
+      {replay && <OwnReplay work={{ kind: "loop", steps }} onResume={resume} onClose={() => setReplay(false)} />}
       <CardHead icon={<Cable size={13} />} title="Joints" note={board.joints.length || "None yet"} />
       {board.joints.length > 0 && (
         <ol className="mt-3 grid gap-2">
@@ -168,5 +182,3 @@ export function WireLoop() {
     </Bench>
   );
 }
-
-export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

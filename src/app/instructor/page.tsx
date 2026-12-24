@@ -29,7 +29,7 @@ export default async function Board() {
             dueAt: e.dueAt,
             blockedBy: e.blockedBy,
             line: memory(e, now).map(({ t, p }) => ({ t, p: Math.round(p * 1000) / 1000 })),
-            trail: e.trail.slice(-6).reverse().map(({ attempt: a }) => ({ id: a.id, at: a.at, correct: a.correct, detail: a.detail, by: a.by, assisted: a.assisted })),
+            trail: e.trail.slice(-6).reverse().map(({ attempt: a }) => ({ id: a.id, at: a.at, correct: a.correct, detail: a.detail, by: a.by, assisted: a.assisted, steps: a.kind !== "item" && a.kind !== "shop" })),
           },
         ];
       }),
