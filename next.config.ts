@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   devIndicators: false,
   poweredByHeader: false,
   // The content policy carries a nonce, so it is set per request in src/proxy.ts.

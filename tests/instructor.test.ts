@@ -310,6 +310,12 @@ describe("changing a page", () => {
     expect(permitsOf("kim")[0]).toMatchObject({ state: "suspended", why: "Page E2-3 changed" });
   });
 
+  it("approving an approved page again doesn't replace who approved it", async () => {
+    await call(pagePatch, { as: "j-alvarez", method: "PATCH", body: { status: "approved" }, params: { id: "E2-6" } });
+    await call(pagePatch, { as: "r-okafor", method: "PATCH", body: { status: "approved" }, params: { id: "E2-6" } });
+    expect(pageById("E2-6")!.reviewedBy).toBe("J. Alvarez");
+  });
+
   it("two people can't overwrite each other", async () => {
     expect((await draft("j-alvarez", "P1-2", (b) => [...b, "Clean the trap every term."])).status).toBe(200);
     const second = await draft("r-okafor", "P1-2", (b) => [...b, "Something else entirely here."]);

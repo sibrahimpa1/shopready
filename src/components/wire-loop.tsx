@@ -83,7 +83,7 @@ export function WireLoop() {
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(["W1", "W2"] as const).map((w) => (
-              <button key={w} aria-pressed={board.tape.includes(w)} onClick={() => add({ do: "tape", at: w })} className={`btn ${board.tape.includes(w) ? "bg-ink text-white hover:bg-ink" : ""}`}>
+              <button key={w} aria-pressed={board.tape.includes(w)} onClick={() => add({ do: "tape", at: w })} className={`btn max-sm:px-2 max-sm:text-sm ${board.tape.includes(w) ? "bg-ink text-white hover:bg-ink" : ""}`}>
                 {board.tape.includes(w) ? "Taped" : "Tape white"}, {POINTS[w].box} box
               </button>
             ))}

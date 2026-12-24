@@ -56,7 +56,8 @@ export function setPageStatus(id: string, status: Exclude<PageStatus, "supersede
   return tx(() => {
     const page = pageById(id);
     if (!page) return undefined;
-    if (page.status === "approved" && status !== "approved" && SAFETY_RULES.some((r) => r.cite === id))
+    if (page.status === status) return page; // nothing to decide, and the first reviewer stays on record
+    if (page.status === "approved" && SAFETY_RULES.some((r) => r.cite === id))
       throw new Conflict(`${id} states a supervised-only rule, so it can't be withdrawn.`);
     if (page.status === "approved" && status === "pending" && draftedPages().includes(id)) throw new Conflict("This page already has a draft waiting.");
     run(

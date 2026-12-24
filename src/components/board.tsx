@@ -6,7 +6,7 @@ export const AT: Record<Point, [number, number]> = {
   SB: [62, 74], SW: [62, 146], SG: [62, 218],
   LS: [206, 100], LB: [330, 100],
   W1: [150, 222], B1: [226, 222], G1: [302, 222],
-  W2: [118, 384], B2: [200, 384], G2: [282, 384],
+  W2: [112, 388], B2: [188, 388], G2: [264, 388],
   S1: [118, 474], S2: [220, 474], GR: [312, 474],
 };
 const LABEL: Record<Point, string> = {
@@ -86,7 +86,7 @@ export function Board({
           <Wire key={p} d={`M226 346Q226 360 ${AT[p][0]} ${AT[p][1]}`} colour={FILL[POINTS[p].kind]} />
         ))}
         {tape.map((t) => (
-          <path key={t} d={t === "W1" ? "M176 233l14 5" : "M146 372l14 -4"} stroke="#17181a" strokeWidth="9" />
+          <path key={t} d={t === "W1" ? "M176 233l14 5" : "M142 377l14 -4"} stroke="#17181a" strokeWidth="9" />
         ))}
         {/* lamp holder */}
         <circle cx="268" cy="100" r="38" fill="#fff" stroke="#7d8083" strokeWidth="2" />
@@ -109,7 +109,7 @@ export function Board({
         ))}
       </svg>
       <span className="absolute left-[17%] top-[4.8%] text-xs font-semibold sm:text-sm">Light box</span>
-      <span className="absolute right-[10%] top-[65%] text-xs font-semibold sm:text-sm">Switch box</span>
+      <span className="absolute right-[9.5%] top-[64.5%] text-xs font-semibold sm:text-sm">Switch box</span>
       {points.map((p) => {
         const l = look(p);
         const [x, y] = AT[p];
