@@ -143,7 +143,7 @@ await step("on a phone with no signal: practise, ask, and it all goes out on rec
   await signIn(phone.page, "Grace Obi");
   await phone.page.waitForFunction(async () => !!(await (await caches.open("shopready-pages-v4")).match("/learn/practice/drain-faults")));
   await phone.page.waitForTimeout(1500);
-  await phone.ctx.setOffline(true);
+  await phone.offline(true);
   for (const p of ["/learn", "/learn/lesson/E3", "/learn/practice/wire-loop", "/learn/practice/questions"]) {
     await phone.page.goto(app.base + p);
     await phone.page.locator("h1").first().waitFor();
@@ -156,7 +156,7 @@ await step("on a phone with no signal: practise, ask, and it all goes out on rec
   await phone.page.getByRole("button", { name: "Ask", exact: true }).click();
   await phone.page.getByText("Waiting for signal").waitFor();
   await phone.page.getByText("No signal, 2 to send").waitFor();
-  await phone.ctx.setOffline(false);
+  await phone.offline(false);
   await nothingWaiting(phone.page);
   await phone.page.getByText(/sewer gas/).first().waitFor();
 });

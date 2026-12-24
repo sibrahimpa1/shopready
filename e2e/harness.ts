@@ -23,7 +23,7 @@ export interface App {
   base: string;
   browser: Browser;
   problems: string[];
-  open(opts?: { width?: number; height?: number; phone?: boolean }): Promise<{ ctx: BrowserContext; page: Page; go(p: string): Promise<void> }>;
+  open(opts?: { width?: number; height?: number; phone?: boolean }): Promise<{ ctx: BrowserContext; page: Page; go(p: string): Promise<void>; offline(on: boolean): Promise<void> }>;
   close(): Promise<void>;
 }
 
@@ -52,12 +52,23 @@ export async function startApp(port = Number(process.env.E2E_PORT ?? 3249)): Pro
         reducedMotion: "reduce",
       });
       const page = await ctx.newPage();
+      let cut = false;
       page.on("pageerror", (e) => problems.push(`${page.url()} ${e.message}`));
       page.on("console", (m) => {
-        // A dropped connection is logged by the browser itself; the offline steps cause those on purpose.
-        if (m.type() === "error" && !/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC|status of 4\d\d/.test(m.text())) problems.push(`${page.url()} ${m.text()}`);
+        // With the connection cut on purpose, the browser logs every request that failed.
+        const expected = cut ? /net::ERR_|Failed to fetch RSC/ : /Failed to fetch RSC|status of 4\d\d/;
+        if (m.type() === "error" && !expected.test(m.text())) problems.push(`${page.url()} ${m.text()}`);
       });
-      return { ctx, page, go: async (p: string) => void (await page.goto(base + p, { waitUntil: "networkidle" })) };
+      return {
+        ctx,
+        page,
+        go: async (p: string) => void (await page.goto(base + p, { waitUntil: "networkidle" })),
+        offline: async (on: boolean) => {
+          if (on) cut = true;
+          await ctx.setOffline(on);
+          if (!on) cut = false;
+        },
+      };
     },
     async close() {
       await browser.close();
