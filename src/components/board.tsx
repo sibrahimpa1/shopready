@@ -138,7 +138,7 @@ export function Board({
 /** Task layout: the thing you work on, and beside it (below on a phone) what you know so far. */
 export function Bench({ title, lead, stage, children }: { title: string; lead?: React.ReactNode; stage: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+    <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,620px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       <div className="px-1 lg:col-start-2 lg:pt-1">
         <Link href="/learn/practice" className="link inline-flex items-center gap-1 text-sm">
           <ChevronLeft size={15} aria-hidden="true" /> Practice
