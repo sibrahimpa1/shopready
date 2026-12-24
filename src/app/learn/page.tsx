@@ -3,10 +3,12 @@ import { CircuitBoard, Droplets, MessageCircleQuestion, ShieldAlert, ChevronRigh
 import { LearnerShell } from "@/components/learner-shell";
 import { lessons } from "@/content/lessons";
 import { approvedPages } from "@/lib/store";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default function LearnHome() {
+export default async function LearnHome() {
+  await requireRole("learner");
   const pages = approvedPages();
   return (
     <LearnerShell title="ShopReady" tab="home">

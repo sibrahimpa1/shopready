@@ -1,30 +1,23 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { lessonById } from "@/content/lessons";
+import { HttpError, json, route } from "@/lib/api";
 import { addPendingPages, allPages } from "@/lib/store";
 
-export const dynamic = "force-dynamic";
+export const GET = route({ role: "instructor" }, () => json({ pages: allPages() }));
 
-export function GET() {
-  return NextResponse.json({ pages: allPages() });
-}
-
-const Body = z.object({
-  lessonId: z.string(),
-  title: z.string().min(3).max(120),
+const body = z.object({
+  lessonId: z.string().max(10),
+  title: z.string().trim().min(3).max(120),
   text: z.string().min(20).max(20_000),
-  source: z.string().max(120).default("Pasted by instructor"),
 });
 
-/** Add new material. It lands as "pending" and the tutor cannot use it until approved. */
-export async function POST(req: Request) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success || !lessonById(parsed.data.lessonId))
-    return NextResponse.json({ error: "Pick a lesson and paste at least a paragraph." }, { status: 400 });
-  const paragraphs = parsed.data.text
+/** New material lands as "pending"; the tutor can't use it until an instructor approves it. */
+export const POST = route({ role: "instructor", body, max: 100_000, bad: "Add a title and at least a paragraph." }, ({ user, body }) => {
+  if (!lessonById(body.lessonId)) throw new HttpError(400, "Pick a lesson.");
+  const paragraphs = body.text
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter((p) => p.length > 0);
-  const page = addPendingPages(parsed.data.lessonId, parsed.data.title, paragraphs, parsed.data.source);
-  return NextResponse.json({ page });
-}
+    .filter(Boolean);
+  if (paragraphs.length === 0) throw new HttpError(400, "Add at least a paragraph.");
+  return json({ page: addPendingPages(body.lessonId, body.title, paragraphs, `Pasted by ${user.name}`, user.name) });
+});

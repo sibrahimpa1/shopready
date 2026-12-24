@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
-import { aiEnabled, MODEL } from "@/lib/ai";
+import { json } from "@/lib/api";
 
-export function GET() {
-  return NextResponse.json({ ai: aiEnabled(), model: aiEnabled() ? MODEL : null });
-}
+export const dynamic = "force-dynamic";
+
+/** Is the process up? */
+export const GET = () => json({ ok: true });

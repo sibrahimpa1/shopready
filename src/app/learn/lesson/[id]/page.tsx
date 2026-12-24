@@ -3,10 +3,12 @@ import { BadgeCheck } from "lucide-react";
 import { LearnerShell } from "@/components/learner-shell";
 import { lessonById } from "@/content/lessons";
 import { approvedPages } from "@/lib/store";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireRole("learner");
   const { id } = await params;
   const lesson = lessonById(id);
   if (!lesson) notFound();

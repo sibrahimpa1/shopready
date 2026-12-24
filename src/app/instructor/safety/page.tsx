@@ -1,8 +1,10 @@
 import { ShieldAlert } from "lucide-react";
 import { InstructorShell } from "@/components/instructor-shell";
 import { SAFETY_RULES } from "@/lib/safety";
+import { requireRole } from "@/lib/session";
 
-export default function SafetyRules() {
+export default async function SafetyRules() {
+  await requireRole("instructor");
   return (
     <InstructorShell active="safety">
       <h2 className="text-lg font-bold">Supervised-only rules</h2>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Home, MessageCircleQuestion, Wrench } from "lucide-react";
 import { DemoBar } from "./demo-bar";
 import { NetworkBadge } from "./network-badge";
+import { SwRegister } from "./sw-register";
 
 /** Phone-sized frame for the learner app. Full screen on a phone, framed on desktop. */
 export function LearnerShell({
@@ -18,6 +19,7 @@ export function LearnerShell({
   return (
     <>
       <DemoBar active="/learn" />
+      <SwRegister />
       <div className="flex justify-center sm:py-8">
         <div className="relative flex h-[calc(100dvh-52px)] w-full flex-col overflow-hidden bg-white sm:h-[820px] sm:w-[400px] sm:rounded-[2.2rem] sm:border-[10px] sm:border-ink-900 sm:shadow-2xl">
           <header className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">

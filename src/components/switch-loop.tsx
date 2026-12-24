@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Camera, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { BOARD, WIRE_LABELS, type WireLabel, type WireResult } from "@/lib/activities";
 import { CiteChip } from "./cite-chip";
-import { learnerName } from "./tutor-chat";
 
 const SHORT: Record<WireLabel, string> = { line: "L", neutral: "N", "switch leg": "SL", "re-identified line": "RL", bond: "B" };
 const CHIP: Record<WireLabel, string> = {
@@ -62,13 +61,13 @@ export function SwitchLoopActivity() {
     setPhotoMsg("Checking your photo…");
     const form = new FormData();
     form.set("photo", file);
-    form.set("learner", learnerName());
+    form.set("id", crypto.randomUUID());
     const res = await fetch("/api/activity/board/photo", { method: "POST", body: form }).then((r) => r.json());
     if (res.error) return setPhotoMsg(res.error);
-    if (res.mode === "instructor") return setPhotoMsg(`Sent to your instructor for review (${res.why}).`);
+    if (res.mode === "instructor") return setPhotoMsg("Your photo is with your instructor. The answer shows up under Ask tutor.");
     setResults(res.results);
     setScore({ score: res.score, total: res.total });
-    setPhotoMsg(`Read ${res.reading.wires.length} labels from your photo.`);
+    setPhotoMsg(`Read ${res.read} labels from your photo.`);
   }
 
   const sel = BOARD.find((w) => w.id === selected)!;

@@ -14,7 +14,7 @@ export function AddMaterial({ lessons }: { lessons: Lesson[] }) {
     const res = await fetch("/api/pages", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lessonId, title, text, source: "Pasted by J. Alvarez" }),
+      body: JSON.stringify({ lessonId, title, text }),
     }).then((r) => r.json());
     if (res.error) return setMsg(res.error);
     setMsg(`Added ${res.page.id} as pending. Approve it above to make it available to the tutor.`);

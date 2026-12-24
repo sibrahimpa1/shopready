@@ -7,20 +7,23 @@ const BADGE = {
   approved: "bg-emerald-100 text-emerald-800",
   pending: "bg-amber-100 text-amber-800",
   rejected: "bg-slate-200 text-slate-600",
+  superseded: "bg-slate-200 text-slate-600",
 } as const;
 
 export function MaterialsTable({ pages, lessons }: { pages: LessonPage[]; lessons: Lesson[] }) {
   const [open, setOpen] = useState<string | null>(pages.find((p) => p.status === "pending")?.id ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   async function set(id: string, status: LessonPage["status"]) {
     setBusy(id);
-    await fetch(`/api/pages/${id}`, {
+    const res = await fetch(`/api/pages/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status, reviewer: "J. Alvarez (instructor)" }),
+      body: JSON.stringify({ status }),
     });
+    setError(res.ok ? null : (await res.json()).error);
     setBusy(null);
     router.refresh();
   }
@@ -29,6 +32,7 @@ export function MaterialsTable({ pages, lessons }: { pages: LessonPage[]; lesson
 
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+      {error && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
           <tr>

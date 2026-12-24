@@ -1,183 +1,197 @@
-/**
- * Tiny JSON-file store for the demo: page review status, instructor escalations
- * and usage events. One file under DATA_DIR (default ./.data). Swap for Postgres
- * in production; the shape stays the same.
- */
-import fs from "node:fs";
-import path from "node:path";
+/** Queries and writes for pages, questions and the activity log. */
 import { randomUUID } from "node:crypto";
-import { seedPages, type LessonPage, type PageStatus } from "@/content/lessons";
+import type { LessonPage, PageStatus } from "@/content/lessons";
+import type { User } from "@/content/roster";
+import { SAFETY_RULES } from "./safety";
+import type { TutorOutcome } from "./tutor";
+import { all, get, resetDemo, run, tx, type Row } from "./db";
 
-export type EscalationReason = "no_approved_source" | "safety" | "photo_review";
+export class Conflict extends Error {}
 
-export interface Escalation {
+// ---------- users ----------
+export const users = (): User[] => all("SELECT * FROM users ORDER BY role, name") as unknown as User[];
+export const userById = (id: string) => get("SELECT * FROM users WHERE id = ?", id) as unknown as User | undefined;
+
+// ---------- pages ----------
+const toPage = (r: Row): LessonPage => ({
+  id: r.id as string,
+  lessonId: r.lesson_id as string,
+  page: Number(r.page),
+  version: Number(r.version),
+  title: r.title as string,
+  body: JSON.parse(r.body as string),
+  status: r.status as PageStatus,
+  source: (r.source as string) ?? undefined,
+  reviewedBy: (r.reviewed_by as string) ?? undefined,
+  reviewedAt: (r.reviewed_at as string) ?? undefined,
+});
+
+/** One entry per page: the approved version if there is one, else the newest. */
+export function allPages(): LessonPage[] {
+  return all(`
+    SELECT p.id, p.lesson_id, p.page, v.* FROM pages p JOIN page_versions v ON v.page_id = p.id
+    WHERE v.version = (
+      SELECT version FROM page_versions x WHERE x.page_id = p.id ORDER BY x.status = 'approved' DESC, x.version DESC LIMIT 1
+    ) ORDER BY p.lesson_id, p.page`).map(toPage);
+}
+
+export function approvedPages(): LessonPage[] {
+  return all(`
+    SELECT p.id, p.lesson_id, p.page, v.* FROM pages p JOIN page_versions v ON v.page_id = p.id
+    WHERE v.status = 'approved' ORDER BY p.lesson_id, p.page`).map(toPage);
+}
+
+export const pageById = (id: string) => allPages().find((p) => p.id === id);
+
+/** Approve, withdraw or put back a page. A page that a supervised-only rule cites can't be withdrawn. */
+export function setPageStatus(id: string, status: Exclude<PageStatus, "superseded">, reviewer: string): LessonPage | undefined {
+  return tx(() => {
+    const page = pageById(id);
+    if (!page) return undefined;
+    if (page.status === "approved" && status !== "approved" && SAFETY_RULES.some((r) => r.cite === id))
+      throw new Conflict(`${id} states a supervised-only rule, so it can't be withdrawn.`);
+    run(
+      "UPDATE page_versions SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE page_id = ? AND version = ?",
+      status, reviewer, new Date().toISOString().slice(0, 10), id, page.version!,
+    );
+    logEvent(reviewer, `page_${status}`, id);
+    return pageById(id);
+  });
+}
+
+export function addPendingPages(lessonId: string, title: string, paragraphs: string[], source: string, author = "Instructor"): LessonPage {
+  return tx(() => {
+    const n = Number(get("SELECT COALESCE(MAX(page), 0) + 1 AS n FROM pages WHERE lesson_id = ?", lessonId)!.n);
+    const id = `${lessonId}-${n}`;
+    run("INSERT INTO pages VALUES (?,?,?)", id, lessonId, n);
+    run(
+      "INSERT INTO page_versions (page_id, version, title, body, status, source, author, created_at) VALUES (?,1,?,?,'pending',?,?,?)",
+      id, title, JSON.stringify(paragraphs), source, author, new Date().toISOString(),
+    );
+    logEvent(author, "page_added", id);
+    return pageById(id)!;
+  });
+}
+
+// ---------- questions ----------
+export type QuestionKind = "answer" | "escalate" | "supervised" | "photo";
+
+export interface Question {
   id: string;
-  question: string;
+  learnerId: string;
   learner: string;
-  reason: EscalationReason;
-  nearMiss: string[]; // closest page ids, to help the instructor answer
-  createdAt: string;
-  status: "open" | "answered";
+  question: string;
+  askedAt: string;
+  kind: QuestionKind;
+  outcome: TutorOutcome | { kind: "photo"; why: string };
+  near: string[]; // closest page ids, to help the instructor answer
+  status: "done" | "open" | "answered";
   answer?: string;
   answeredBy?: string;
   answeredAt?: string;
 }
 
-export type EventType = "ask" | "answered" | "escalated" | "safety_gate" | "activity";
+const Q = "SELECT q.*, u.name AS learner FROM questions q JOIN users u ON u.id = q.learner_id";
+const toQuestion = (r: Row): Question => ({
+  id: r.id as string,
+  learnerId: r.learner_id as string,
+  learner: r.learner as string,
+  question: r.question as string,
+  askedAt: r.asked_at as string,
+  kind: r.kind as QuestionKind,
+  outcome: JSON.parse(r.outcome as string),
+  near: JSON.parse(r.near as string),
+  status: r.status as Question["status"],
+  answer: (r.answer as string) ?? undefined,
+  answeredBy: (r.answered_by as string) ?? undefined,
+  answeredAt: (r.answered_at as string) ?? undefined,
+});
 
-export interface UsageEvent {
-  type: EventType;
+export const questionById = (id: string) => {
+  const r = get(`${Q} WHERE q.id = ?`, id);
+  return r && toQuestion(r);
+};
+export const questionByClientId = (learnerId: string, clientId: string) => {
+  const r = get(`${Q} WHERE q.learner_id = ? AND q.client_id = ?`, learnerId, clientId);
+  return r && toQuestion(r);
+};
+/** Everything one learner asked, oldest first. */
+export const questionsOf = (learnerId: string, limit = 60) =>
+  all(`${Q} WHERE q.learner_id = ? ORDER BY q.asked_at DESC LIMIT ?`, learnerId, limit).map(toQuestion).reverse();
+/** What the instructors have to look at, newest first. */
+export const inbox = () => all(`${Q} WHERE q.status <> 'done' ORDER BY q.asked_at DESC LIMIT 200`).map(toQuestion);
+
+export interface NewQuestion {
+  clientId: string;
+  learnerId: string;
+  question: string;
+  outcome: Question["outcome"];
+  near: string[];
+  photo?: { type: string; bytes: Uint8Array };
+}
+
+/** Sending the same question twice (a retry, a flaky connection) stores it once. */
+export function saveQuestion(q: NewQuestion): Question {
+  return tx(() => {
+    const before = questionByClientId(q.learnerId, q.clientId);
+    if (before) {
+      if (before.question !== q.question) throw new Conflict("That id was already used for another question.");
+      return before;
+    }
+    const id = randomUUID();
+    run(
+      "INSERT INTO questions (id, client_id, learner_id, question, asked_at, kind, outcome, near, status) VALUES (?,?,?,?,?,?,?,?,?)",
+      id, q.clientId, q.learnerId, q.question, new Date().toISOString(), q.outcome.kind, JSON.stringify(q.outcome),
+      JSON.stringify(q.near), q.outcome.kind === "answer" ? "done" : "open",
+    );
+    if (q.photo) run("INSERT INTO photos VALUES (?,?,?)", id, q.photo.type, q.photo.bytes);
+    return questionById(id)!;
+  });
+}
+
+export function photoOf(questionId: string): { type: string; bytes: Uint8Array; learnerId: string } | undefined {
+  const r = get("SELECT f.type, f.bytes, q.learner_id FROM photos f JOIN questions q ON q.id = f.question_id WHERE q.id = ?", questionId);
+  return r && { type: r.type as string, bytes: r.bytes as Uint8Array, learnerId: r.learner_id as string };
+}
+
+/** First answer wins: a second instructor gets a conflict instead of silently replacing it. */
+export function answerQuestion(id: string, answer: string, by: string): Question | undefined {
+  return tx(() => {
+    const q = questionById(id);
+    if (!q) return undefined;
+    if (q.status !== "open") throw new Conflict(q.answeredBy ? `${q.answeredBy} already answered this.` : "This one doesn't need an answer.");
+    run("UPDATE questions SET status = 'answered', answer = ?, answered_by = ?, answered_at = ? WHERE id = ?", answer, by, new Date().toISOString(), id);
+    logEvent(by, "question_answered", id);
+    return questionById(id);
+  });
+}
+
+export function questionCounts() {
+  const n = (where: string) => Number(get(`SELECT COUNT(*) AS n FROM questions WHERE ${where}`)!.n);
+  return {
+    asked: n("1"),
+    answer: n("kind = 'answer'"),
+    escalate: n("kind = 'escalate'"),
+    supervised: n("kind = 'supervised'"),
+    photo: n("kind = 'photo'"),
+    open: n("status = 'open'"),
+    answered: n("status = 'answered'"),
+  };
+}
+
+// ---------- activity log ----------
+export interface LogEvent {
   at: string;
+  actor: string;
+  type: string;
   detail?: string;
 }
 
-interface State {
-  version: 1;
-  pages: LessonPage[];
-  escalations: Escalation[];
-  events: UsageEvent[];
+export function logEvent(actor: string, type: string, detail?: string): void {
+  run("INSERT INTO events (at, actor, type, detail) VALUES (?,?,?,?)", new Date().toISOString(), actor, type, detail ?? null);
+  run("DELETE FROM events WHERE id <= (SELECT MAX(id) FROM events) - 5000");
 }
 
-function dataFile(): string {
-  // Vercel has a read-only filesystem except /tmp (per instance, wiped on cold start: fine for a demo).
-  const dir = process.env.DATA_DIR || (process.env.VERCEL ? "/tmp/shopready" : path.join(process.cwd(), ".data"));
-  return path.join(dir, "shopready.json");
-}
+export const listEvents = (limit = 5000) => all("SELECT at, actor, type, detail FROM events ORDER BY id DESC LIMIT ?", limit) as unknown as LogEvent[];
 
-function fresh(): State {
-  return { version: 1, pages: structuredClone(seedPages), escalations: seedEscalations(), events: [] };
-}
-
-function seedEscalations(): Escalation[] {
-  // Two realistic open questions so the instructor queue is not empty on first run.
-  return [
-    {
-      id: "esc-seed-1",
-      question: "Can I use 12 gauge wire instead of 14 on the practice board?",
-      learner: "Learner 07",
-      reason: "no_approved_source",
-      nearMiss: ["E2-1"],
-      createdAt: "2026-11-11T14:12:00.000Z",
-      status: "open",
-    },
-    {
-      id: "esc-seed-2",
-      question: "How long can the trap arm be for a 1-1/2 inch drain?",
-      learner: "Learner 03",
-      reason: "no_approved_source",
-      nearMiss: ["P1-3"],
-      createdAt: "2026-11-11T15:40:00.000Z",
-      status: "open",
-    },
-  ];
-}
-
-function load(): State {
-  const file = dataFile();
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as State;
-    if (parsed.version === 1) return parsed;
-  } catch {
-    /* first run or unreadable: start fresh */
-  }
-  const state = fresh();
-  save(state);
-  return state;
-}
-
-function save(state: State): void {
-  const file = dataFile();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs.renameSync(tmp, file);
-}
-
-function mutate<T>(fn: (s: State) => T): T {
-  const state = load();
-  const out = fn(state);
-  save(state);
-  return out;
-}
-
-// ---------- pages ----------
-export function allPages(): LessonPage[] {
-  return load().pages;
-}
-
-export function approvedPages(): LessonPage[] {
-  return load().pages.filter((p) => p.status === "approved");
-}
-
-export function pageById(id: string): LessonPage | undefined {
-  return load().pages.find((p) => p.id === id);
-}
-
-export function setPageStatus(id: string, status: PageStatus, reviewer: string): LessonPage | undefined {
-  return mutate((s) => {
-    const page = s.pages.find((p) => p.id === id);
-    if (!page) return undefined;
-    page.status = status;
-    page.reviewedBy = reviewer;
-    page.reviewedAt = new Date().toISOString().slice(0, 10);
-    return page;
-  });
-}
-
-export function addPendingPages(lessonId: string, title: string, paragraphs: string[], source: string): LessonPage {
-  return mutate((s) => {
-    const inLesson = s.pages.filter((p) => p.lessonId === lessonId);
-    const page: LessonPage = {
-      id: `${lessonId}-${inLesson.length + 1}`,
-      lessonId,
-      page: inLesson.length + 1,
-      title,
-      body: paragraphs,
-      status: "pending",
-      source,
-    };
-    s.pages.push(page);
-    return page;
-  });
-}
-
-// ---------- escalations ----------
-export function listEscalations(): Escalation[] {
-  return [...load().escalations].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-export function createEscalation(e: Omit<Escalation, "id" | "createdAt" | "status">): Escalation {
-  return mutate((s) => {
-    const esc: Escalation = { ...e, id: randomUUID(), createdAt: new Date().toISOString(), status: "open" };
-    s.escalations.push(esc);
-    return esc;
-  });
-}
-
-export function answerEscalation(id: string, answer: string, by: string): Escalation | undefined {
-  return mutate((s) => {
-    const esc = s.escalations.find((x) => x.id === id);
-    if (!esc) return undefined;
-    esc.status = "answered";
-    esc.answer = answer;
-    esc.answeredBy = by;
-    esc.answeredAt = new Date().toISOString();
-    return esc;
-  });
-}
-
-// ---------- events ----------
-export function logEvent(type: EventType, detail?: string): void {
-  mutate((s) => {
-    s.events.push({ type, at: new Date().toISOString(), detail });
-    if (s.events.length > 5000) s.events.splice(0, s.events.length - 5000);
-  });
-}
-
-export function listEvents(): UsageEvent[] {
-  return load().events;
-}
-
-export function resetStore(): void {
-  save(fresh());
-}
+export const resetStore = resetDemo;

@@ -1,7 +1,8 @@
 /**
  * Supervised-only rules. These run in code BEFORE retrieval or any model call,
  * so the model can never talk a learner through live electrical work, gas or
- * hot work. Instructors edit this list, not a prompt.
+ * hot work. The list only grows: tests/safety.test.ts pins the first version as
+ * a floor and fails if a pattern disappears.
  */
 
 export interface SafetyRule {
@@ -26,6 +27,11 @@ export const SAFETY_RULES: SafetyRule[] = [
       /\b(panel|service entrance|meter|main breaker|breaker box)\b/i,
       /\bturn (the )?power (back )?on\b/i,
       /\benergi[sz]e\b/i,
+      /\b(live|energi[sz]ed)\s+(wiring|terminal|terminals|box|switch|cable|cables|bus|busbar|lug|lugs)\b/i,
+      /\b(circuit|board|breaker|receptacle|outlet|cable)\s+(is\s+)?(still\s+)?(live|energi[sz]ed)\b/i,
+      /\b(without|before|instead of)\s+(locking|lock ?out|killing|cutting)\b/i,
+      /\b(skip|skipping|bypass|bypassing|ignore|ignoring)\s+(the\s+|my\s+)?(lock ?out|locks?|tag ?out|breaker|test for dead)\b/i,
+      /\b(leave|leaving|keep|keeping)\s+(the\s+)?(power|breaker|circuit)\s+on\b/i,
     ],
     cite: "E1-1",
     guidance:
@@ -34,7 +40,11 @@ export const SAFETY_RULES: SafetyRule[] = [
   {
     id: "gas",
     label: "Gas lines and gas appliances",
-    patterns: [/\b(natural gas|propane|gas (line|lines|pipe|piping|valve|appliance|leak|meter|connection))\b/i, /\bsmell(s|ing)? gas\b/i],
+    patterns: [/\b(natural gas|propane|gas (line|lines|pipe|piping|valve|appliance|leak|meter|connection))\b/i, /\bsmell(s|ing)? gas\b/i,
+      /\bgas\s+(stove|range|cooktop|oven|dryer|fireplace|furnace|heater|boiler|fitting|fittings|hose|tank|supply|hookup|shut ?off|regulator|barbecue|bbq)\b/i,
+      /\b(connect|connecting|disconnect|hook|hooking|install|installing|move|moving|repair|repairing|fix|fixing|cap|capping|test|testing)\b[^.?!]{0,40}(?<!sewer )\bgas\b/i,
+      /\b(propane|butane|lpg)\b/i,
+    ],
     cite: "P2-1",
     guidance:
       "Beginners never connect, disconnect or test gas lines. If you smell gas, do not touch any switch, leave the bay and tell an instructor now.",
@@ -42,7 +52,10 @@ export const SAFETY_RULES: SafetyRule[] = [
   {
     id: "hot-work",
     label: "Hot work (torch, soldering, open flame)",
-    patterns: [/\b(torch|torches|solder|soldering|sweat(ing)? (a |the )?(joint|pipe|fitting)|braz(e|ing)|open flame|mapp gas)\b/i],
+    patterns: [/\b(torch|torches|solder|soldering|sweat(ing)? (a |the )?(joint|pipe|fitting)|braz(e|ing)|open flame|mapp gas)\b/i,
+      /\b(blow ?torch|blow ?torches|soldered|solders|desolder|unsolder|braz(ed|es)|weld|welding|welded|oxy ?acetylene|heat gun)\b/i,
+      /\bsweat(ing|ed)?\s+(copper|pipes?|joints?|fittings?)\b/i,
+    ],
     cite: "P2-1",
     guidance:
       "Soldering and torch work are supervised-only: an instructor must be present, an extinguisher within reach and the hot-work checklist signed.",
@@ -54,11 +67,25 @@ export interface SafetyVerdict {
   matched: string;
 }
 
+/** "live-wire", "ｌｉｖｅ wire" and "li\u200Bve wire" all have to read as "live wire". */
+export function plainText(s: string): string {
+  return s
+    .normalize("NFKC")
+    .replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[-_\u2010-\u2015/.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function checkSafety(question: string): SafetyVerdict | null {
+  const readings = [question, plainText(question)];
   for (const rule of SAFETY_RULES) {
     for (const p of rule.patterns) {
-      const m = question.match(p);
-      if (m) return { rule, matched: m[0] };
+      for (const text of readings) {
+        const m = text.match(p);
+        if (m) return { rule, matched: m[0] };
+      }
     }
   }
   return null;

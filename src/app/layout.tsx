@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
 import "./globals.css";
-import { SwRegister } from "@/components/sw-register";
 
-// Every page shows whether an API key is configured, so render at request time.
+// Pages depend on who is signed in and carry a per-request script nonce.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -17,13 +20,8 @@ export const viewport: Viewport = { themeColor: "#14181f", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-      </head>
       <body className="min-h-screen font-sans">
         {children}
-        <SwRegister />
       </body>
     </html>
   );

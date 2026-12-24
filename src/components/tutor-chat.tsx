@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookCheck, Clock, ShieldAlert, UserRoundCheck } from "lucide-react";
 import { CiteChip } from "./cite-chip";
-import type { TutorOutcome } from "@/lib/tutor";
+import type { Question } from "@/lib/store";
 
-type Reply = TutorOutcome & { escalationId?: string };
-type Msg = { id: number; role: "learner"; text: string } | { id: number; role: "tutor"; reply: Reply } | { id: number; role: "queued"; text: string };
+type Reply = Question;
+type Msg = { id: string; role: "learner"; text: string } | { id: string; role: "queued"; text: string } | { id: string; role: "tutor"; reply: Reply };
 
 const SUGGESTIONS = [
   "Why does a sink need a trap?",
@@ -15,66 +15,92 @@ const SUGGESTIONS = [
 ];
 
 const QUEUE_KEY = "shopready.queue";
-export const learnerName = () => {
+interface Queued {
+  id: string;
+  question: string;
+}
+const readQueue = (): Queued[] => {
   try {
-    return localStorage.getItem("shopready.learner") || "Learner 12";
+    return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
   } catch {
-    return "Learner 12";
+    return [];
+  }
+};
+const writeQueue = (q: Queued[]) => {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+  } catch {
+    /* storage full or blocked: the question stays on screen */
   }
 };
 
-export function TutorChat() {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+export function TutorChat({ history }: { history: Question[] }) {
+  const [msgs, setMsgs] = useState<Msg[]>(
+    history.flatMap((q): Msg[] => [
+      { id: `${q.id}-q`, role: "learner", text: q.question },
+      { id: q.id, role: "tutor", reply: q },
+    ]),
+  );
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const idRef = useRef(0);
+  const [error, setError] = useState<string | null>(null);
+  const flushing = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
-  const nextId = () => ++idRef.current;
 
   useEffect(() => {
     // braces matter: newer browsers return a Promise from scrollIntoView, and an effect must not return one
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    endRef.current?.scrollIntoView({ block: "end" });
   }, [msgs, busy]);
 
-  // Questions typed with no signal wait in the phone and go out when it reconnects.
+  // Questions typed with no signal wait on the phone. Each leaves the queue only
+  // once the server has it, and its id makes a second send harmless.
   useEffect(() => {
     const flush = async () => {
-      let queued: string[] = [];
-      try {
-        queued = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-        localStorage.removeItem(QUEUE_KEY);
-      } catch {}
-      for (const q of queued) await send(q, true);
+      if (flushing.current) return;
+      flushing.current = true;
+      for (const q of readQueue()) if (!(await deliver(q))) break;
+      flushing.current = false;
     };
     window.addEventListener("online", flush);
     if (navigator.onLine) flush();
     return () => window.removeEventListener("online", flush);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function send(text: string, fromQueue = false) {
-    const q = text.trim();
-    if (!q) return;
-    if (!fromQueue) setMsgs((m) => [...m, { id: nextId(), role: "learner", text: q }]);
-    setInput("");
-    setBusy(true);
+  /** False when there is no connection and the question has to wait. */
+  async function deliver(q: Queued): Promise<boolean> {
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: q, learner: learnerName() }),
+        body: JSON.stringify(q),
       });
-      const reply = (await res.json()) as Reply;
-      setMsgs((m) => [...m.filter((x) => !(x.role === "queued" && x.text === q)), { id: nextId(), role: "tutor", reply }]);
+      const data = await res.json();
+      if (res.status >= 500 || res.status === 429 || res.status === 401) {
+        setError(data.error);
+        return false;
+      }
+      writeQueue(readQueue().filter((x) => x.id !== q.id));
+      setMsgs((m) => {
+        const rest = m.filter((x) => x.id !== q.id && x.id !== data.question?.id);
+        return res.ok ? [...rest, { id: data.question.id, role: "tutor", reply: data.question }] : rest;
+      });
+      setError(res.ok ? null : data.error);
+      return true;
     } catch {
-      try {
-        const queued = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-        localStorage.setItem(QUEUE_KEY, JSON.stringify([...queued, q]));
-      } catch {}
-      setMsgs((m) => [...m, { id: nextId(), role: "queued", text: q }]);
-    } finally {
-      setBusy(false);
+      return false;
     }
+  }
+
+  async function send(text: string) {
+    const question = text.trim();
+    if (question.length < 2) return;
+    const q = { id: crypto.randomUUID(), question };
+    writeQueue([...readQueue(), q]);
+    setMsgs((m) => [...m, { id: `${q.id}-q`, role: "learner", text: question }]);
+    setInput("");
+    setBusy(true);
+    if (!(await deliver(q))) setMsgs((m) => [...m, { id: q.id, role: "queued", text: question }]);
+    setBusy(false);
   }
 
   return (
@@ -119,6 +145,7 @@ export function TutorChat() {
             ))}
           </div>
         )}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div ref={endRef} />
       </div>
       <form
@@ -144,7 +171,17 @@ export function TutorChat() {
   );
 }
 
-function TutorReply({ reply }: { reply: Reply }) {
+function TutorReply({ reply: q }: { reply: Reply }) {
+  const reply = q.outcome;
+  if (q.status === "answered")
+    return (
+      <div className="fade-up max-w-[92%] rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-3 text-sm">
+        <p className="leading-relaxed">{q.answer}</p>
+        <p className="mt-2 text-xs text-slate-600">{q.answeredBy}, instructor</p>
+      </div>
+    );
+  if (reply.kind === "photo")
+    return <div className="fade-up max-w-[92%] rounded-2xl bg-slate-100 px-3.5 py-3 text-sm">Your board photo is with your instructor.</div>;
   if (reply.kind === "answer")
     return (
       <div className="fade-up max-w-[92%] rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-3 text-sm">
@@ -167,7 +204,7 @@ function TutorReply({ reply }: { reply: Reply }) {
           <UserRoundCheck className="h-4 w-4" /> Sent to your instructor
         </p>
         <p className="mt-1 leading-relaxed">
-          I can&apos;t back this up with an approved page, so I won&apos;t guess. J. Alvarez will answer, usually before the next session.
+          I can&apos;t back this up with an approved page, so I won&apos;t guess. Your instructor&apos;s answer will show up here.
         </p>
         {reply.nearMiss.length > 0 && (
           <div className="mt-2">

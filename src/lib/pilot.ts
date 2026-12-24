@@ -4,7 +4,7 @@
  * from a fixed seed so the page shows what the real readout will look like;
  * the tutor usage numbers come from the live store.
  */
-import { listEscalations, listEvents } from "./store";
+import { questionCounts, listEvents } from "./store";
 
 export const QUIZ_ITEMS = [
   { id: "q1", topic: "Why a fixture needs a trap", page: "P1-2" },
@@ -85,22 +85,19 @@ export function pilotReadout() {
   );
   const d = (pilot.gain - last.gain) / pooled;
 
-  const events = listEvents();
-  const esc = listEscalations();
-  const count = (t: string) => events.filter((e) => e.type === t).length;
-  const asked = count("ask");
+  const q = questionCounts();
   return {
     last,
     pilot,
     effectSize: d,
     usage: {
-      asked,
-      answered: count("answered"),
-      escalated: count("escalated"),
-      safetyGates: count("safety_gate"),
-      activities: count("activity"),
-      openEscalations: esc.filter((e) => e.status === "open").length,
-      answeredEscalations: esc.filter((e) => e.status === "answered").length,
+      asked: q.asked,
+      answered: q.answer,
+      escalated: q.escalate + q.photo,
+      safetyGates: q.supervised,
+      activities: listEvents().filter((e) => e.type === "practice").length,
+      openEscalations: q.open,
+      answeredEscalations: q.answered,
     },
     instructorHoursPerWeek: 2,
   };

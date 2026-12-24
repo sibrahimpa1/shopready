@@ -7,12 +7,13 @@
  */
 
 export type Trade = "electrical" | "plumbing";
-export type PageStatus = "approved" | "pending" | "rejected";
+export type PageStatus = "approved" | "pending" | "rejected" | "superseded";
 
 export interface LessonPage {
   id: string; // e.g. "E2-3"
   lessonId: string;
   page: number;
+  version?: number; // set by the store; seed pages are version 1
   title: string;
   body: string[]; // paragraphs; each paragraph is a retrievable passage
   status: PageStatus;

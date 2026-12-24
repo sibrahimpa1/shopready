@@ -3,10 +3,12 @@ import { MaterialsTable } from "@/components/materials-table";
 import { AddMaterial } from "@/components/add-material";
 import { lessons } from "@/content/lessons";
 import { allPages } from "@/lib/store";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default function Materials() {
+export default async function Materials() {
+  await requireRole("instructor");
   const pages = allPages();
   return (
     <InstructorShell active="materials">

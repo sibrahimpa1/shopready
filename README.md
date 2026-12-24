@@ -108,7 +108,7 @@ The same 8-question quiz runs before and after, and the pilot cohort is compared
 | **One beginner plumbing activity** | *Build a sink drain* (`/learn/practice/sink-drain`), lesson P1 |
 | **Accuracy:** how instructors review content | Page-level approval (`/instructor/materials`). Retrieval only ever sees approved pages, and every cited page id is checked in code against what was retrieved. |
 | **Questions it can't answer reliably** | Grounding gate (BM25 score + IDF-weighted coverage of the question). Below the bar the question goes to the instructor queue and is never answered by the model. |
-| **Tasks that need supervision** | `src/lib/safety.ts`: supervised-only rules that run before anything else, listed for instructors at `/instructor/safety` |
+| **Tasks that need supervision** | `src/lib/safety.ts`: supervised-only rules that run before anything else, listed for instructors at `/instructor/safety`. A test pins the first release as a floor, so a rule can be added but not dropped |
 | **A small pilot and how to measure it** | `/pilot`: one module pair, one cohort, pre/post quiz against the last intake, about 2 instructor hours a week |
 | **Limited internet access** | PWA with offline lessons and practice tasks, plus a queue for questions sent without signal |
 
@@ -136,9 +136,10 @@ The model never decides whether something is safe, whether a source exists, or w
 |---|---|
 | Retrieval, grounding gate, citation check | Lesson pages (written for the demo, "reviewed" by a fictional instructor) |
 | Supervised-only rules | Pre/post quiz scores on `/pilot` (seeded, labelled as sample) |
-| Both practice checks and their feedback | Sign-in: role switch in the top bar instead of accounts |
-| Instructor queue, answers, page approval and upload | Storage: one JSON file, the same shape a Postgres table would have |
+| Both practice checks and their feedback | The people on the sign-in sheet (fictional). Without `SHOPREADY_CODES` anyone can pick a name |
+| Instructor queue, answers, page approval and upload | |
 | Offline caching and the queued-question retry | |
+| Sessions, roles and who may do what | |
 | Claude answers and photo reading (with a key) | |
 
 ## Quick start
@@ -157,12 +158,13 @@ cp .env.example .env.local   # then set ANTHROPIC_API_KEY
 | Variable | Default | Purpose |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | (none) | Enables model-written answers and photo reading |
-| `SHOPREADY_MODEL` | `claude-opus-5-5` | Model for both |
-| `DATA_DIR` | `./.data` (`/tmp/shopready` on Vercel) | Where the demo store lives; delete the file to reset |
+| `SHOPREADY_MODEL` | `claude-opus-5-6` | Model for both |
+| `SHOPREADY_CODES` | (none) | `user-id:code,…` Turns the one-tap demo sign-in off and asks everyone for their code |
+| `DATA_DIR` | `./.data` (`/tmp/shopready` on Vercel) | Where the SQLite file lives; delete the folder to reset |
 | `ACADEMY_NAME` | `the academy` | Name shown on the pilot page |
 
 ```bash
-npm test             # 45 tests: grounding gate, safety gate, citation check, both practice checks
+npm test             # grounding, safety and citation gates, practice checks, access rules, storage
 npm run typecheck
 npm run build && npm start
 npm run screenshots  # regenerates docs/screenshots and docs/demo.gif (needs Chrome + ffmpeg)
@@ -172,7 +174,7 @@ Offline caching is tested against the production build (`npm run build && npm st
 
 ## Stack
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Anthropic SDK (structured outputs via Zod) · Vitest · Playwright (screenshots). No database server is needed for the demo.
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Anthropic SDK (structured outputs via Zod) · Vitest · Playwright (screenshots). Storage is the SQLite built into Node 22.13+, so there is no database server to run.
 
 ## Project layout
 
@@ -193,7 +195,7 @@ public/sw.js               offline caching
 ## What a pilot would add
 
 - Ingest the academy's PDFs and slide decks into pending pages (the review flow already exists), and video timestamps if the shop videos have transcripts.
-- Real sign-in for learners and instructors, and Postgres instead of the JSON store.
+- The academy's own accounts for sign-in.
 - An instructor-editable list of supervised-only topics, with changes reviewed the same way pages are.
 - The academy's own quiz, with last intake's scores imported for the comparison.
 

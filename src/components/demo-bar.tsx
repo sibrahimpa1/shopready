@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Zap } from "lucide-react";
+import { SignOut } from "./sign-out";
 import { aiEnabled, MODEL } from "@/lib/ai";
 
 const VIEWS = [
@@ -35,8 +36,9 @@ export function DemoBar({ active }: { active?: "/learn" | "/instructor" | "/pilo
             </Link>
           ))}
         </nav>
+        <SignOut />
         <span
-          className={`ml-auto hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline ${ai ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/70"}`}
+          className={`hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline ${ai ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/70"}`}
           title={ai ? `Answers written by ${MODEL} from approved pages` : "No API key: answers are quoted straight from approved pages"}
         >
           {ai ? `AI mode · ${MODEL}` : "Offline mode · no API key"}

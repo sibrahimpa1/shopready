@@ -2,29 +2,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, HelpCircle, ShieldAlert } from "lucide-react";
-import type { Escalation } from "@/lib/store";
+import type { Question } from "@/lib/store";
 
 const REASON = {
-  no_approved_source: { label: "No approved source", Icon: HelpCircle, cls: "bg-amber-100 text-amber-800" },
-  safety: { label: "Supervised-only topic", Icon: ShieldAlert, cls: "bg-red-100 text-red-800" },
-  photo_review: { label: "Photo for review", Icon: Camera, cls: "bg-sky-100 text-sky-800" },
+  escalate: { label: "No approved source", Icon: HelpCircle, cls: "bg-amber-100 text-amber-800" },
+  supervised: { label: "Supervised-only topic", Icon: ShieldAlert, cls: "bg-red-100 text-red-800" },
+  photo: { label: "Photo for review", Icon: Camera, cls: "bg-sky-100 text-sky-800" },
 } as const;
 
-export function EscalationCard({ esc, nearMiss }: { esc: Escalation; nearMiss: { id: string; title: string }[] }) {
+export function EscalationCard({ esc, nearMiss }: { esc: Question; nearMiss: { id: string; title: string }[] }) {
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const r = REASON[esc.reason];
-  const when = new Date(esc.createdAt).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const r = REASON[esc.kind as keyof typeof REASON];
+  const when = new Date(esc.askedAt).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   async function submit() {
     setBusy(true);
-    await fetch(`/api/escalations/${esc.id}`, {
+    const res = await fetch(`/api/questions/${esc.id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ answer, by: "J. Alvarez" }),
+      body: JSON.stringify({ answer }),
     });
     setBusy(false);
+    setError(res.ok ? null : (await res.json()).error);
     router.refresh();
   }
 
@@ -39,6 +41,9 @@ export function EscalationCard({ esc, nearMiss }: { esc: Escalation; nearMiss: {
         </span>
       </div>
       <p className="mt-2 font-semibold">&ldquo;{esc.question}&rdquo;</p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {esc.kind === "photo" && <img src={`/api/questions/${esc.id}/photo`} alt={`Board photo from ${esc.learner}`} className="mt-2 max-h-72 rounded-xl" />}
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {nearMiss.length > 0 && (
         <p className="mt-1 text-xs text-slate-500">
           Closest approved page{nearMiss.length > 1 ? "s" : ""}: {nearMiss.map((n) => `${n.id} ${n.title}`).join(", ")}
@@ -56,7 +61,7 @@ export function EscalationCard({ esc, nearMiss }: { esc: Escalation; nearMiss: {
           <input
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-            placeholder={esc.reason === "safety" ? "e.g. We'll do this together on Thursday." : "Answer the learner…"}
+            placeholder={esc.kind === "supervised" ? "e.g. We'll do this together on Thursday." : "Answer the learner…"}
             className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-400"
           />
           <button onClick={submit} disabled={busy || answer.trim().length < 2} className="rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">

@@ -1,6 +1,7 @@
 import { ClipboardList, Info } from "lucide-react";
 import { DemoBar } from "@/components/demo-bar";
 import { pilotReadout } from "@/lib/pilot";
+import { requireRole } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ const PILOT = "#c27e00";
 const ACADEMY = process.env.ACADEMY_NAME || "the academy";
 const f0 = (n: number) => Math.round(n).toString();
 
-export default function PilotPage() {
+export default async function PilotPage() {
+  await requireRole("instructor");
   const r = pilotReadout();
   const { last, pilot } = r;
   const tiles = [

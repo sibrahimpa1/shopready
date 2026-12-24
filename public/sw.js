@@ -1,82 +1,76 @@
-// ShopReady service worker: keeps lessons and practice pages usable when the
-// shop has no signal. Pages and lesson data: network first, cache fallback.
-// Built assets: cache first. Tutor questions still need a connection.
-const CACHE = "shopready-v2";
+// Keeps the learner app usable when the shop has no signal.
+// Only learner pages are stored. Instructor pages and API answers never are.
+const PAGES = "shopready-pages-v3"; // one person's pages: cleared when someone else signs in
+const ASSETS = "shopready-assets-v3";
 const PRECACHE = [
   "/learn",
+  "/learn/ask",
   "/learn/lesson/E1",
   "/learn/lesson/E2",
   "/learn/lesson/P1",
   "/learn/lesson/P2",
   "/learn/practice/switch-loop",
   "/learn/practice/sink-drain",
-  "/learn/ask",
-  "/api/lessons",
-  "/icon.svg",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(precache());
-  self.skipWaiting();
-});
+const forLearners = (url) => url.pathname === "/learn" || url.pathname.startsWith("/learn/");
+
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== PAGES && k !== ASSETS).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
 
-// Cache each page AND the JS/CSS chunks it references, so the practice
-// tasks are interactive offline, not just readable.
+// A learner page asks for this once it is open: every page, plus the scripts and
+// styles it references, so practice works offline and not just reading.
 async function precache() {
-  const c = await caches.open(CACHE);
-  const assets = new Set();
+  const pages = await caches.open(PAGES);
+  const assets = await caches.open(ASSETS);
+  const wanted = new Set(["/icon.svg"]);
   await Promise.allSettled(
     PRECACHE.map(async (u) => {
       const res = await fetch(u, { cache: "reload" });
-      if (!res.ok) return;
-      await c.put(u, res.clone());
-      if ((res.headers.get("content-type") || "").includes("text/html")) {
-        const html = await res.text();
-        for (const m of html.matchAll(/\/_next\/static\/[^"'\\\s)]+/g)) assets.add(m[0]);
-      }
+      if (!res.ok || res.redirected) return;
+      await pages.put(u, res.clone());
+      for (const m of (await res.text()).matchAll(/\/_next\/static\/[^"'\\\s)]+/g)) wanted.add(m[0]);
     }),
   );
-  await Promise.allSettled([...assets].map((a) => c.add(a)));
+  await Promise.allSettled([...wanted].map(async (a) => (await assets.match(a)) || assets.add(a)));
 }
 
-// The page sends the asset URLs it loaded so they are available offline too.
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "cache-urls") {
-    caches.open(CACHE).then((c) => Promise.allSettled(event.data.urls.map((u) => c.add(u))));
-  }
+  if (event.data?.type === "save-pages") event.waitUntil(precache());
+  if (event.data?.type === "save-assets")
+    event.waitUntil(caches.open(ASSETS).then((c) => Promise.allSettled(event.data.urls.map((u) => c.add(u)))));
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icon.svg") {
-    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
+    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => keep(ASSETS, req, res))));
     return;
   }
-  const isPage = req.mode === "navigate";
-  const isLessonData = url.pathname === "/api/lessons";
-  if (isPage || isLessonData) {
+  if (req.mode === "navigate" && forLearners(url)) {
     event.respondWith(
       fetch(req)
-        .then((res) => put(req, res))
-        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("/learn"))),
+        .then((res) => (res.redirected ? res : keep(PAGES, url.pathname, res)))
+        .catch(async () => (await caches.match(url.pathname)) || (await caches.match("/learn")) || Response.error()),
     );
   }
 });
 
-function put(req, res) {
+function keep(cache, key, res) {
   if (res.ok) {
     const copy = res.clone();
-    caches.open(CACHE).then((c) => c.put(req, copy));
+    caches.open(cache).then((c) => c.put(key, copy));
   }
   return res;
 }

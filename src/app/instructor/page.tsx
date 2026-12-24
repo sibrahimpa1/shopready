@@ -1,12 +1,14 @@
 import { InstructorShell } from "@/components/instructor-shell";
 import { EscalationCard } from "@/components/escalation-card";
-import { allPages, listEscalations } from "@/lib/store";
+import { allPages, inbox } from "@/lib/store";
+import { requireRole } from "@/lib/session";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default function InstructorQueue() {
-  const esc = listEscalations();
+export default async function InstructorQueue() {
+  await requireRole("instructor");
+  const esc = inbox();
   const open = esc.filter((e) => e.status === "open");
   const answered = esc.filter((e) => e.status === "answered");
   const pending = allPages().filter((p) => p.status === "pending");
@@ -18,7 +20,7 @@ export default function InstructorQueue() {
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[
           { n: open.length, l: "Questions waiting", c: "text-amber-600" },
-          { n: open.filter((e) => e.reason === "safety").length, l: "Supervised-only asks", c: "text-red-600" },
+          { n: open.filter((e) => e.kind === "supervised").length, l: "Supervised-only asks", c: "text-red-600" },
           { n: pending.length, l: "Pages waiting for review", c: "text-sky-700", href: "/instructor/materials" },
         ].map((s) => (
           <div key={s.l} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
@@ -44,7 +46,7 @@ export default function InstructorQueue() {
       <div className="space-y-3">
         {open.length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">Nothing waiting.</p>}
         {open.map((e) => (
-          <EscalationCard key={e.id} esc={e} nearMiss={e.nearMiss.map((id) => ({ id, title: titleOf(id) }))} />
+          <EscalationCard key={e.id} esc={e} nearMiss={e.near.map((id) => ({ id, title: titleOf(id) }))} />
         ))}
       </div>
 

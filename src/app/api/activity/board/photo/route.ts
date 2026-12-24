@@ -1,56 +1,67 @@
-import { NextResponse } from "next/server";
 import { BOARD, checkBoard, normaliseLabel, type WireLabel } from "@/lib/activities";
 import { aiEnabled, aiReadBoardPhoto } from "@/lib/ai";
-import { createEscalation, logEvent } from "@/lib/store";
+import { HttpError, json, readBody, route } from "@/lib/api";
+import { sniffImage } from "@/lib/images";
+import { logEvent, saveQuestion } from "@/lib/store";
 
-const TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-type ImageType = (typeof TYPES)[number];
+const MAX = 5_000_000;
 
 /**
  * A learner's own photo of the labelled board. With a key, Claude reads the
  * labels off the photo and the check runs in code. Without a key (or if the
- * photo is unreadable) it goes to the instructor's review queue instead.
+ * photo is unreadable) the photo itself goes to the instructor.
  */
-export async function POST(req: Request) {
-  const form = await req.formData().catch(() => null);
+export const POST = route({ role: "learner", perMinute: 6 }, async ({ req, user }) => {
+  const raw = await readBody(req, MAX + 10_000);
+  const form = await new Response(raw, { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData().catch(() => null);
   const file = form?.get("photo");
-  const learner = String(form?.get("learner") ?? "Learner");
-  if (!(file instanceof File) || !TYPES.includes(file.type as ImageType) || file.size > 5_000_000)
-    return NextResponse.json({ error: "Upload a JPEG, PNG or WebP photo under 5 MB." }, { status: 400 });
+  if (!(file instanceof File) || file.size > MAX) throw new HttpError(400, "Send a JPEG, PNG or WebP photo under 5 MB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImage(bytes);
+  if (!type) throw new HttpError(400, "Send a JPEG, PNG or WebP photo under 5 MB.");
+  const id = form?.get("id");
+  const clientId = typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : crypto.randomUUID();
 
   const toInstructor = (why: string) => {
-    const esc = createEscalation({ question: `Photo of switch-loop board: ${why}`, learner, reason: "photo_review", nearMiss: ["E2-4"] });
-    logEvent("escalated", "photo");
-    return NextResponse.json({ mode: "instructor", escalationId: esc.id, why });
+    const q = saveQuestion({
+      clientId,
+      learnerId: user.id,
+      question: "Check the labels on my switch-loop board",
+      outcome: { kind: "photo", why },
+      near: ["E2-4"],
+      photo: { type, bytes },
+    });
+    return json({ mode: "instructor", question: q });
   };
 
-  if (!aiEnabled()) return toInstructor("photo check runs with the AI key; saved for instructor review");
-
+  if (!aiEnabled()) return toInstructor("Photo reading is off");
+  let reading;
   try {
-    const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const reading = await aiReadBoardPhoto(base64, file.type as ImageType);
-    if (!reading || !reading.readable || reading.wires.length === 0) return toInstructor("photo was not clear enough to read");
-
-    // Match each conductor read from the photo to the board key by box + insulation, in order.
-    const labels: Record<string, WireLabel | null> = {};
-    const used = new Set<string>();
-    for (const w of reading.wires) {
-      const insulation = w.insulation.toLowerCase();
-      const match = BOARD.find(
-        (b) =>
-          !used.has(b.id) &&
-          (w.box === "unknown" || b.box === w.box) &&
-          (b.insulation === "bare" ? /bare|copper|green/.test(insulation) : insulation.includes(b.insulation.split(",")[0]) && (b.insulation.includes("tape") === /tape|marked/.test(insulation))),
-      );
-      if (match) {
-        used.add(match.id);
-        labels[match.id] = normaliseLabel(w.label);
-      }
-    }
-    const result = checkBoard(labels);
-    logEvent("activity", `switch-loop photo ${result.score}/${result.total}`);
-    return NextResponse.json({ mode: "ai", reading, ...result });
+    reading = await aiReadBoardPhoto(Buffer.from(bytes).toString("base64"), type);
   } catch {
-    return toInstructor("AI service unavailable");
+    return toInstructor("Photo reading was unavailable");
   }
-}
+  if (!reading || !reading.readable || reading.wires.length === 0) return toInstructor("The photo wasn't clear enough to read");
+
+  // Match each conductor read from the photo to the board key by box + insulation, in order.
+  const labels: Record<string, WireLabel | null> = {};
+  const used = new Set<string>();
+  for (const w of reading.wires) {
+    const insulation = w.insulation.toLowerCase();
+    const match = BOARD.find(
+      (b) =>
+        !used.has(b.id) &&
+        (w.box === "unknown" || b.box === w.box) &&
+        (b.insulation === "bare"
+          ? /bare|copper|green/.test(insulation)
+          : insulation.includes(b.insulation.split(",")[0]) && b.insulation.includes("tape") === /tape|marked/.test(insulation)),
+    );
+    if (match) {
+      used.add(match.id);
+      labels[match.id] = normaliseLabel(w.label);
+    }
+  }
+  const result = checkBoard(labels);
+  logEvent(user.name, "practice", `switch-loop photo ${result.score}/${result.total}`);
+  return json({ mode: "ai", read: reading.wires.length, ...result });
+});

@@ -3,7 +3,8 @@
  *   1. safety rules in code (supervised-only topics never reach retrieval or a model)
  *   2. retrieval over approved pages + grounding gate (no approved source → instructor)
  *   3. answer: Claude from the retrieved passages, or extractive without a key
- *   4. citation check in code: every cited page must be one we retrieved
+ *   4. checks on the model's answer: every cited page must be one we retrieved, and
+ *      the answer itself must not touch a supervised-only topic
  */
 import type { LessonPage } from "@/content/lessons";
 import { checkSafety } from "./safety";
@@ -70,7 +71,8 @@ export async function askTutor(question: string, deps: TutorDeps): Promise<Tutor
       // 4. Citation check: drop anything the model cites that we did not retrieve.
       const allowed = new Set(r.hits.map((h) => h.pageId));
       const cited = out ? [...new Set(out.citations)].filter((id) => allowed.has(id)) : [];
-      if (out && out.answer.trim() && cited.length > 0) {
+      // A model answer that wanders into a supervised-only topic is dropped for the quoted pages.
+      if (out && out.answer.trim() && cited.length > 0 && !checkSafety(out.answer)) {
         return {
           kind: "answer",
           answer: out.answer.trim(),

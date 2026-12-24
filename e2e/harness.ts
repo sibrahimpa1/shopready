@@ -1,0 +1,67 @@
+/** Starts the production build on its own port with an empty data folder and drives it with the installed Chrome. */
+import { spawn } from "node:child_process";
+import { existsSync, globSync, mkdtempSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+
+/** CHROME_PATH, an installed Chrome, or a browser Playwright downloaded earlier. */
+function findChrome(): string {
+  const cache = path.join(homedir(), process.platform === "darwin" ? "Library/Caches" : ".cache", "ms-playwright");
+  const found = [
+    process.env.CHROME_PATH,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    ...(existsSync(cache) ? globSync("chromium_headless_shell-*/*/chrome-headless-shell", { cwd: cache }).sort().reverse().map((f) => path.join(cache, f)) : []),
+  ].find((p) => p && existsSync(p));
+  if (!found) throw new Error("No Chrome found. Set CHROME_PATH.");
+  return found;
+}
+
+export interface App {
+  base: string;
+  browser: Browser;
+  problems: string[];
+  open(opts?: { width?: number; height?: number; phone?: boolean }): Promise<{ ctx: BrowserContext; page: Page; go(p: string): Promise<void> }>;
+  close(): Promise<void>;
+}
+
+export async function startApp(port = Number(process.env.E2E_PORT ?? 3249)): Promise<App> {
+  const base = `http://localhost:${port}`;
+  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
+    env: { ...process.env, DATA_DIR: mkdtempSync(path.join(tmpdir(), "shopready-e2e-")), ANTHROPIC_API_KEY: "", SHOPREADY_CODES: "" },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  process.on("exit", () => server.kill());
+  for (let i = 0; ; i++) {
+    if (await fetch(`${base}/api/health`).then((r) => r.ok, () => false)) break;
+    if (i > 100 || server.exitCode !== null) throw new Error("The app didn't start. Run npm run build first.");
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true });
+  const problems: string[] = [];
+  return {
+    base,
+    browser,
+    problems,
+    async open({ width = 1400, height = 900, phone = false } = {}) {
+      const ctx = await browser.newContext({
+        viewport: phone ? { width: 390, height: 844 } : { width, height },
+        ...(phone ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true } : {}),
+        reducedMotion: "reduce",
+      });
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => problems.push(`${page.url()} ${e.message}`));
+      page.on("console", (m) => {
+        // A dropped connection is logged by the browser itself; the offline steps cause those on purpose.
+        if (m.type() === "error" && !/ERR_INTERNET_DISCONNECTED|Failed to fetch RSC|status of 4\d\d/.test(m.text())) problems.push(`${page.url()} ${m.text()}`);
+      });
+      return { ctx, page, go: async (p: string) => void (await page.goto(base + p, { waitUntil: "networkidle" })) };
+    },
+    async close() {
+      await browser.close();
+      server.kill();
+    },
+  };
+}
