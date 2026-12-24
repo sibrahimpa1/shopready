@@ -1,4 +1,6 @@
+"use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { State } from "@/lib/mastery";
 
 export const STATE_WORD: Record<State, string> = { locked: "Locked", new: "Not started", learning: "Learning", ready: "Ready", due: "Due again" };
@@ -6,7 +8,7 @@ export const STATE_WORD: Record<State, string> = { locked: "Locked", new: "Not s
 /** How full the square is tells the state; the colour only helps. */
 export function StateMark({ state, size = 20, title }: { state: State; size?: number; title?: string }) {
   return (
-    <svg viewBox="0 0 20 20" width={size} height={size} role="img" aria-label={title ?? STATE_WORD[state]} className="shrink-0">
+    <svg viewBox="0 0 20 20" width={size} height={size} {...(title === "" ? { "aria-hidden": true } : { role: "img", "aria-label": title ?? STATE_WORD[state] })} className="shrink-0">
       {state === "locked" ? (
         <rect x="7" y="7" width="6" height="6" fill="#b4b6b3" />
       ) : (
@@ -43,3 +45,10 @@ export function ago(iso: string, now: number): string {
 
 const DAY = new Intl.DateTimeFormat("en-CA", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 export const day = (iso: string) => DAY.format(new Date(iso));
+
+/** A time on the reader's own clock. The server doesn't know their time zone, so it fills in after loading. */
+export function ClockTime({ iso }: { iso: string }) {
+  const [text, setText] = useState("");
+  useEffect(() => setText(new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), [iso]);
+  return <time dateTime={iso}>{text}</time>;
+}

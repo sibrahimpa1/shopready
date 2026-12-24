@@ -12,7 +12,9 @@ const LEARN = [
   { href: "/learn/pages", label: "Lessons", also: ["/learn/lesson"] },
 ];
 const TEACH = [
-  { href: "/instructor", label: "Questions", also: [] as string[] },
+  { href: "/instructor", label: "Board", also: [] as string[] },
+  { href: "/instructor/session", label: "Session", also: [] },
+  { href: "/instructor/questions", label: "Questions", also: [] },
   { href: "/instructor/materials", label: "Sources", also: [] },
   { href: "/pilot", label: "Results", also: [] },
   { href: "/instructor/safety", label: "Rules", also: [] },
@@ -65,7 +67,7 @@ export function Shell({ user, demo, status, badges = {}, children }: { user: Use
             key={p.href}
             href={p.href}
             aria-current={p.on ? "page" : undefined}
-            className={`flex min-h-14 flex-1 items-center justify-center whitespace-nowrap border-t-4 text-sm font-semibold ${p.on ? "border-go text-ink" : "border-transparent text-mute"}`}
+            className={`flex min-h-14 flex-auto items-center justify-center whitespace-nowrap border-t-4 font-semibold ${places.length > 4 ? "text-xs" : "text-sm"} ${p.on ? "border-go text-ink" : "border-transparent text-mute"}`}
           >
             {p.label}
             <Count n={p.n} />

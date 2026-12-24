@@ -9,7 +9,7 @@ const TRY = ["Why does a sink need a trap?", "Why is there black tape on the whi
 export function Ask({ history }: { history: Question[] }) {
   const { ask, outbox, now } = useLearner();
   const [text, setText] = useState("");
-  const end = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLLIElement>(null);
   const waiting = outbox.waiting.flatMap((e) => (e.type === "question" ? [e] : []));
   const count = history.length + waiting.length;
 
@@ -54,7 +54,7 @@ export function Ask({ history }: { history: Question[] }) {
             </p>
           </li>
         ))}
-        <div ref={end} className="scroll-mb-40" />
+        <li ref={end} aria-hidden="true" className="scroll-mb-40" />
       </ol>
       <form
         onSubmit={(e) => {
@@ -89,6 +89,27 @@ function Reply({ q }: { q: Question }) {
         <p className="mt-1 text-sm text-mute">{q.answeredBy}</p>
       </div>
     );
+  if (o.kind === "answer" && q.correction) {
+    const c = q.correction.outcome;
+    return (
+      <div className="mt-3 max-w-[92%]">
+        <p className="text-base text-mute line-through">{o.answer}</p>
+        <p className="mt-3 font-semibold">Page {q.correction.page} changed</p>
+        {c.kind === "answer" ? (
+          <>
+            <p className="mt-1 text-base">{c.answer}</p>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {c.citations.map((x) => (
+                <PageLink key={x.pageId} id={x.pageId} title={x.title} />
+              ))}
+            </p>
+          </>
+        ) : (
+          <p className="mt-1 text-base">No approved page covers this now. Your instructor has it.</p>
+        )}
+      </div>
+    );
+  }
   if (o.kind === "answer")
     return (
       <div className="mt-3 max-w-[92%]">

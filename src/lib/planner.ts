@@ -60,7 +60,8 @@ function people(cohort: Record<string, Estimates>, absent: string[]): Person[] {
     .map(([id, est]) => ({
       id,
       p: Object.fromEntries(SKILLS.map((s) => [s.id, est[s.id].state === "ready" ? 1 : Math.min(est[s.id].p, READY - 0.01)])),
-      had: new Set(SKILLS.filter((s) => est[s.id].state === "ready" || est[s.id].state === "due").map((s) => s.id)),
+      // Same rule as the learner app: once had, a skill stays open for what follows, even after a miss.
+      had: new Set(SKILLS.filter((s) => !SKILLS.some((next) => est[next.id].blockedBy.includes(s.id))).map((s) => s.id)),
       why: Object.fromEntries(
         SKILLS.map((s) => {
           const e = est[s.id];

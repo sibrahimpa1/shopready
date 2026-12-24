@@ -197,6 +197,17 @@ describe("session planner", () => {
     expect(order.lastIndexOf("e-dead")).toBeLessThan(order.indexOf("e-loop"));
   });
 
+  it("a miss doesn't close what a skill had already opened, same as in the learner app", () => {
+    const now = Date.now();
+    const a = (n: number, skill: SkillId, ref: string, correct = true): Attempt => ({ id: String(n), skill, kind: "item", ref, at: new Date(now - HOUR + n).toISOString(), correct, assisted: false, counts: true, detail: "" });
+    const safe = ITEMS.filter((i) => i.skill === "e-safe").map((i, n) => a(n, "e-safe", i.id));
+    const est = estimateAll([...safe, a(50, "e-safe", safe[0].ref, false)], now);
+    expect(est["e-safe"].state).toBe("learning");
+    expect(est["e-lockout"].state).toBe("new");
+    const plan = { blocks: [[{ skill: "e-lockout" as SkillId, seats: [{ learner: "a", why: "" }] }]] };
+    expect(checkPlan(plan, { a: est }, { blocks: 1, instructors: 1, absent: [] }, nameOf).problems).toEqual([]);
+  });
+
   it("names the problem with an edited plan", () => {
     const group = cohort();
     const beginner = Object.keys(group).find((k) => group[k]["e-fault"].state === "locked")!;

@@ -1,6 +1,8 @@
 import { RuleTester } from "@/components/rule-tester";
 import { aiEnabled } from "@/lib/ai";
 import { SAFETY_RULES } from "@/lib/safety";
+import { demoSignIn } from "@/lib/auth";
+import { ResetDemo } from "@/components/reset-demo";
 import { requireRole } from "@/lib/session";
 import { listEvents, userById } from "@/lib/store";
 
@@ -12,6 +14,15 @@ const WHAT: Record<string, string> = {
   page_pending: "put back page",
   page_added: "added page",
   question_answered: "answered a question",
+  page_revised: "drafted a change to page",
+  draft_discarded: "discarded the draft of page",
+  shop_passed: "passed in the shop:",
+  shop_missed: "noted not yet:",
+  shop_undone: "took back a check:",
+  permit_issued: "issued a permit:",
+  permit_revoked: "ended a permit:",
+  session_published: "published the session on",
+  session_cancelled: "cancelled the session on",
 };
 
 export default async function Rules() {
@@ -45,13 +56,14 @@ export default async function Rules() {
             <ol className="mt-2 divide-y divide-line">
               {log.map((e, i) => (
                 <li key={i} className="py-2">
-                  {userById(e.actor)?.name ?? e.actor} {WHAT[e.type]} {e.type.startsWith("page") && e.detail}
+                  {userById(e.actor)?.name ?? e.actor} {WHAT[e.type]} {e.type !== "question_answered" && e.detail}
                   <span className="block text-sm text-mute">{e.at.slice(0, 16).replace("T", " ")} UTC</span>
                 </li>
               ))}
             </ol>
           )}
         </section>
+        {demoSignIn() && <ResetDemo />}
       </div>
     </div>
   );

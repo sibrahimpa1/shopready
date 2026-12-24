@@ -1,5 +1,6 @@
 /** The main flows in a real browser against the production build. Run: npm run build && npm run e2e */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Page } from "playwright-core";
 import { LOOP_MODEL, readLoopTest, SOLUTION } from "../src/lib/circuit";
 import { bestTest, stillFits } from "../src/lib/diagnose";
@@ -29,6 +30,7 @@ const join = async (page: Page, a: string, b: string) => {
 };
 const nothingWaiting = (page: Page) => page.waitForFunction(() => Object.keys(localStorage).filter((k) => k.startsWith("shopready.outbox.")).every((k) => localStorage.getItem(k) === "[]"));
 
+const violations: string[] = [];
 const { page, go } = await app.open();
 
 await step("sign in from the sheet", () => signIn(page, "Kim Nguyen"));
@@ -119,6 +121,7 @@ await step("a learner can't open instructor pages", async () => {
 
 await step("the instructor approves the missing page and answers", async () => {
   await signIn(page, "J. Alvarez");
+  await go("/instructor/questions");
   await page.getByRole("button", { name: /three-way switch/ }).click();
   await page.getByLabel("Answer", { exact: true }).fill("Page E2-6 covers it now.");
   await page.getByRole("button", { name: "Send" }).click();
@@ -136,6 +139,65 @@ await step("the answer reaches the learner, and the page now backs the question"
   await page.getByLabel("Your question").fill("What is a three-way switch circuit?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.getByRole("link", { name: /E2-6/ }).waitFor();
+});
+
+await step("a shop check moves the board, and can be undone", async () => {
+  await signIn(page, "J. Alvarez");
+  const cell = page.getByRole("button", { name: /^Grace Obi, Wire a switch loop:/ });
+  await cell.click();
+  await page.getByLabel("Seen in the shop").fill("Wired it clean, taped both ends");
+  await page.getByRole("button", { name: "Passed" }).click();
+  await page.getByText("Wired it clean, taped both ends").waitFor();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByText("Wired it clean, taped both ends").waitFor({ state: "detached" });
+});
+
+await step("a permit needs everything in place, then shows up for the learner", async () => {
+  for (const seen of ["Wired it clean, taped both ends", "Again, without help"]) {
+    await page.getByRole("button", { name: /^Amara Diallo, Wire a switch loop:/ }).click();
+    await page.getByLabel("Seen in the shop").fill(seen);
+    await page.getByRole("button", { name: "Passed" }).click();
+    await page.getByText(seen).waitFor();
+  }
+  for (const skill of ["Lock out and tag", "Test for dead"]) {
+    await page.getByRole("button", { name: new RegExp(`^Amara Diallo, ${skill}:`) }).click();
+    await page.getByLabel("Seen in the shop").fill("Talked me through it");
+    await page.getByRole("button", { name: "Passed" }).click();
+    await page.getByText("Talked me through it").waitFor();
+  }
+  await page.getByText("Everything is in place").first().waitFor();
+  for (const c of ["Loop checked before power", "I run the training panel", "I stay at the board"]) await page.getByLabel(c).check();
+  await page.getByRole("button", { name: "Give permit" }).click();
+  await page.getByText(/J. Alvarez, until/).waitFor();
+});
+
+await step("plan the session, move someone, publish it", async () => {
+  await go("/instructor/session");
+  await page.getByRole("button", { name: "2", exact: true }).first().click();
+  await page.getByLabel(/^Move /).first().selectOption("out");
+  await page.getByRole("button", { name: "Suggest again" }).click();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByText(/Published for/).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await page.locator("main [role=alert]").innerText({ timeout: 300 }).catch(() => ""), "");
+});
+
+await step("change a page: see what rests on it, approve, and the learner gets the correction", async () => {
+  await go("/instructor/materials");
+  await page.getByRole("button", { name: "Why every fixture needs a trap" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  const text = page.getByLabel("Text");
+  await text.fill((await text.inputValue()).replace("lets sewer gas into the building", "lets sewer gas into the room"));
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByText(/to correct$/).waitFor();
+  for (const box of await page.locator("fieldset input[type=checkbox]").all()) await box.check();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByText(/corrected/).waitFor();
+  await signIn(page, "Kim Nguyen");
+  await page.getByText(/Corrected, page P1-2 changed/).waitFor();
+  await signIn(page, "Amara Diallo");
+  await page.getByText(/With J. Alvarez, until/).waitFor();
+  await page.getByText(/^In the shop, /).waitFor();
 });
 
 await step("on a phone with no signal: practise, ask, and it all goes out on reconnect", async () => {
@@ -159,6 +221,32 @@ await step("on a phone with no signal: practise, ask, and it all goes out on rec
   await phone.offline(false);
   await nothingWaiting(phone.page);
   await phone.page.getByText(/sewer gas/).first().waitFor();
+});
+
+await step("every page passes the accessibility rules and fits the screen", async () => {
+  const axe = readFileSync("node_modules/axe-core/axe.min.js", "utf8");
+  const learner = ["/learn", "/learn/practice", "/learn/practice/questions", "/learn/practice/wire-loop", "/learn/practice/loop-faults", "/learn/practice/switch-loop", "/learn/practice/sink-drain", "/learn/practice/drain-faults", "/learn/ask", "/learn/pages", "/learn/lesson/E2"];
+  const teacher = ["/instructor", "/instructor/session", "/instructor/questions", "/instructor/materials", "/pilot", "/instructor/safety"];
+  for (const width of [1400, 1024, 390]) {
+    const view = await app.open(width === 390 ? { phone: true } : { width });
+    for (const [name, paths] of [["Kim Nguyen", learner], ["J. Alvarez", teacher]] as const) {
+      await signIn(view.page, name);
+      for (const p of paths) {
+        await view.go(p);
+        const wide = await view.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(wide <= 0, `${p} is ${wide}px too wide at ${width}`);
+        if (p === "/instructor/session") assert.deepEqual(await view.page.locator("main [role=alert]").allInnerTexts(), []);
+        await view.page.evaluate(axe);
+        const found = await view.page.evaluate(async () => {
+          const r = await (window as unknown as { axe: { run(o: object): Promise<{ violations: { id: string; nodes: { target: unknown }[] }[] }> } }).axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] });
+          return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => JSON.stringify(n.target)).join(" ")}`);
+        });
+        if (found.length) violations.push(...found.map((f) => `${p} at ${width}: ${f}`));
+      }
+    }
+    await view.ctx.close();
+  }
+  assert.deepEqual(violations, []);
 });
 
 await step("no errors in the console", async () => assert.deepEqual(app.problems, []));

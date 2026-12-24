@@ -181,7 +181,7 @@ describe("sync", () => {
   });
 
   it("the demo cohort's history was graded by the same code", () => {
-    for (const r of all("SELECT work, correct, skill FROM attempts")) {
+    for (const r of all("SELECT work, correct, skill FROM attempts WHERE kind <> 'shop'")) {
       const g = grade(Work.parse(JSON.parse(r.work as string)));
       expect([g.correct ? 1 : 0, g.skill]).toEqual([r.correct, r.skill]);
     }

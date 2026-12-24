@@ -3,13 +3,26 @@ import Link from "next/link";
 import { SKILLS, skillById, type SkillId } from "@/content/skills";
 import type { Estimate } from "@/lib/mastery";
 import { nextSkills } from "@/lib/practice";
-import { day, STATE_WORD, StateMark } from "./bits";
+import { ClockTime, day, STATE_WORD, StateMark } from "./bits";
 import { useLearner } from "./learner";
 import { startOf } from "./tasks";
 
-export function Today({ replies }: { replies: { id: string; question: string; answer: string; by: string }[] }) {
-  const { est } = useLearner();
-  const next = nextSkills(est);
+interface Reply {
+  id: string;
+  question: string;
+  answer: string;
+  by: string;
+}
+interface Permit {
+  id: string;
+  name: string;
+  issuedBy: string;
+  expiresAt: string;
+}
+
+export function Today({ replies, permits }: { replies: Reply[]; permits: Permit[] }) {
+  const { est, tasks, session, now } = useLearner();
+  const next = nextSkills(est, session?.blocks.flatMap((b) => b.skill ?? []));
   const [first, ...rest] = next;
   return (
     <div className="grid items-start gap-2 md:gap-3 lg:grid-cols-[5fr_7fr]">
@@ -19,7 +32,7 @@ export function Today({ replies }: { replies: { id: string; question: string; an
             <>
               <p className="font-medium text-mute">{first.why}</p>
               <h1 className="sign mt-1 text-2xl">{skillById(first.skill)!.name}</h1>
-              <Link href={startOf(first.skill)} className="btn btn-go mt-5 min-h-12 w-full text-base sm:w-auto sm:px-8">
+              <Link href={startOf(first.skill, tasks)} className="btn btn-go mt-5 min-h-12 w-full text-base sm:w-auto sm:px-8">
                 Start
               </Link>
             </>
@@ -35,7 +48,7 @@ export function Today({ replies }: { replies: { id: string; question: string; an
             <ul className="mt-6 border-t border-line">
               {rest.slice(0, 3).map((n) => (
                 <li key={n.skill} className="border-b border-line last:border-0">
-                  <Link href={startOf(n.skill)} className="flex min-h-12 items-center justify-between gap-3 py-2 hover:underline">
+                  <Link href={startOf(n.skill, tasks)} className="flex min-h-12 items-center justify-between gap-3 py-2 hover:underline">
                     <span className="font-semibold">{skillById(n.skill)!.name}</span>
                     <span className="shrink-0 text-sm text-mute">{n.why}</span>
                   </Link>
@@ -44,6 +57,29 @@ export function Today({ replies }: { replies: { id: string; question: string; an
             </ul>
           )}
         </section>
+        {permits
+          .filter((p) => Date.parse(p.expiresAt) > now)
+          .map((p) => (
+            <section key={p.id} className="sheet px-5 py-4 md:px-7">
+              <h2 className="text-base font-semibold">{p.name}</h2>
+              <p>
+                With {p.issuedBy}, until <ClockTime iso={p.expiresAt} />. Not without them.
+              </p>
+            </section>
+          ))}
+        {session && (
+          <section className="sheet px-5 py-4 md:px-7">
+            <h2 className="text-base font-semibold">In the shop, {day(session.heldOn)}</h2>
+            <ol className="mt-1 divide-y divide-line">
+              {session.blocks.map((b, i) => (
+                <li key={i} className="flex gap-3 py-2">
+                  <span className="w-4 text-mute tabular-nums">{i + 1}</span>
+                  <span className={b.skill ? "" : "text-mute"}>{b.name}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {replies.map((r) => (
           <section key={r.id} className="sheet px-5 py-4 md:px-7">
             <p className="text-sm text-mute">{r.question}</p>
@@ -61,7 +97,7 @@ export function Today({ replies }: { replies: { id: string; question: string; an
 }
 
 function Ladder({ trade, title }: { trade: "electrical" | "plumbing"; title: string }) {
-  const { est } = useLearner();
+  const { est, tasks } = useLearner();
   const skills = SKILLS.filter((s) => s.trade === trade);
   return (
     <div>
@@ -87,7 +123,7 @@ function Ladder({ trade, title }: { trade: "electrical" | "plumbing"; title: str
               {e.state === "locked" ? (
                 <div className="flex gap-3">{inner}</div>
               ) : (
-                <Link href={startOf(s.id)} className="flex gap-3 rounded-sm hover:bg-steel">
+                <Link href={startOf(s.id, tasks)} className="flex gap-3 rounded-sm hover:bg-steel">
                   {inner}
                 </Link>
               )}

@@ -95,4 +95,15 @@ export function seedPractice(now: number): void {
       }
     }
   });
+  // What the instructors have seen in the shop this week.
+  const seen: [string, SkillId, string, number][] = [
+    ["kim", "e-loop", "Wired it alone, taped the white at both ends", 0.9],
+    ["isla", "e-loop", "Clean loop, tugged every marrette", 2.1],
+    ["isla", "p-parts", "Laid the whole drain out in order", 2.1],
+    ["hassan", "e-loop", "Good loop, bond joined in both boxes", 3.2],
+  ];
+  for (const [learner, skill, what, days] of seen) {
+    const at = new Date(now - days * DAY).toISOString();
+    run("INSERT INTO attempts VALUES (?,?,?,'shop','shop',?,?,1,?,?,1,0,?,'counted','R. Okafor')", randomUUID(), learner, skill, JSON.stringify({ seen: what }), skillById(skill)!.page, at, at, what);
+  }
 }

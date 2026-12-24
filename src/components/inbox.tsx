@@ -8,7 +8,7 @@ export interface InboxItem extends Question {
   pages: { id: string; title: string; body: string[] }[]; // closest approved pages
 }
 
-const WHY: Record<string, string> = { escalate: "No page covers it", supervised: "Supervised-only", photo: "Photo" };
+const WHY: Record<string, string> = { answer: "The page behind the answer changed", escalate: "No page covers it", supervised: "Supervised-only", photo: "Photo" };
 
 export function Inbox({ items, now }: { items: InboxItem[]; now: number }) {
   const open = items.filter((q) => q.status === "open");

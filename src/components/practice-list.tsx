@@ -8,7 +8,7 @@ import { useLearner } from "./learner";
 import { TASKS } from "./tasks";
 
 export function PracticeList() {
-  const { est, attempts, items, now } = useLearner();
+  const { est, attempts, items, tasks, now } = useLearner();
   const round = questionRound(est, attempts, items);
   return (
     <div className="grid items-start gap-2 md:gap-3 lg:grid-cols-[5fr_7fr]">
@@ -21,7 +21,7 @@ export function PracticeList() {
       </section>
       <section className="sheet px-5 py-2 md:px-7 md:py-3" aria-label="Bench tasks">
         <ul className="divide-y divide-line">
-          {TASKS.map((t) => {
+          {TASKS.filter((t) => tasks.includes(t.kind)).map((t) => {
             const e = est[t.skill];
             const last = attempts.filter((a) => a.skill === t.skill && a.kind !== "item").sort((a, b) => b.at.localeCompare(a.at))[0];
             return (

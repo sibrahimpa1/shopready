@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { User } from "@/content/roster";
+import type { SkillId } from "@/content/skills";
 import { estimateAll, type Attempt, type Estimates } from "@/lib/mastery";
 import { dismiss, flush, put, readOutbox, SERVER_OUTBOX, startOutbox, subscribe, type Outbox } from "@/lib/outbox";
 import { grade, pageFor, type Grade, type Work } from "@/lib/practice";
@@ -14,6 +15,8 @@ export interface LearnerState {
   attempts: Attempt[];
   versions: Record<string, number>; // approved page -> version
   items: string[]; // questions that may be asked
+  tasks: string[]; // bench tasks that are open
+  session: { heldOn: string; blocks: { name: string; skill: SkillId | null }[] } | null;
 }
 
 interface Learner extends LearnerState {
