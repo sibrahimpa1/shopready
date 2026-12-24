@@ -1,7 +1,7 @@
 // Keeps the learner app usable when the shop has no signal.
 // Only learner pages are stored. Instructor pages and API answers never are.
-const PAGES = "shopready-pages-v3"; // one person's pages: cleared when someone else signs in
-const ASSETS = "shopready-assets-v3";
+const PAGES = "shopready-pages-v4"; // one person's pages: cleared when someone else signs in
+const ASSETS = "shopready-assets-v4";
 const PRECACHE = [
   "/learn",
   "/learn/ask",
@@ -9,8 +9,16 @@ const PRECACHE = [
   "/learn/lesson/E2",
   "/learn/lesson/P1",
   "/learn/lesson/P2",
+  "/learn/lesson/E3",
+  "/learn/lesson/P3",
+  "/learn/pages",
+  "/learn/practice",
+  "/learn/practice/questions",
   "/learn/practice/switch-loop",
+  "/learn/practice/wire-loop",
+  "/learn/practice/loop-faults",
   "/learn/practice/sink-drain",
+  "/learn/practice/drain-faults",
 ];
 
 const forLearners = (url) => url.pathname === "/learn" || url.pathname.startsWith("/learn/");
@@ -26,7 +34,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// A learner page asks for this once it is open: every page, plus the scripts and
+// A learner page asks for this once it is open and after sending work: every page, plus the scripts and
 // styles it references, so practice works offline and not just reading.
 async function precache() {
   const pages = await caches.open(PAGES);

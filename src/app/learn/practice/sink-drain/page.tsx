@@ -1,12 +1,9 @@
-import { LearnerShell } from "@/components/learner-shell";
-import { SinkDrainActivity } from "@/components/sink-drain";
+import { SinkDrain } from "@/components/sink-drain";
 import { requireRole } from "@/lib/session";
 
-export default async function SinkDrainPage() {
+export const metadata = { title: "Build a sink drain" };
+
+export default async function Page() {
   await requireRole("learner");
-  return (
-    <LearnerShell title="Practice · Build a sink drain" tab="practice" back="/learn">
-      <SinkDrainActivity />
-    </LearnerShell>
-  );
+  return <SinkDrain />;
 }

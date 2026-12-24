@@ -1,12 +1,9 @@
-import { LearnerShell } from "@/components/learner-shell";
-import { SwitchLoopActivity } from "@/components/switch-loop";
+import { LabelLoop } from "@/components/label-loop";
 import { requireRole } from "@/lib/session";
 
-export default async function SwitchLoopPage() {
+export const metadata = { title: "Label a switch loop" };
+
+export default async function Page() {
   await requireRole("learner");
-  return (
-    <LearnerShell title="Practice · Label the switch loop" tab="practice" back="/learn">
-      <SwitchLoopActivity />
-    </LearnerShell>
-  );
+  return <LabelLoop />;
 }

@@ -1,40 +1,58 @@
-import { ShieldAlert } from "lucide-react";
-import { InstructorShell } from "@/components/instructor-shell";
+import { RuleTester } from "@/components/rule-tester";
+import { aiEnabled } from "@/lib/ai";
 import { SAFETY_RULES } from "@/lib/safety";
 import { requireRole } from "@/lib/session";
+import { listEvents, userById } from "@/lib/store";
 
-export default async function SafetyRules() {
+export const metadata = { title: "Rules" };
+
+const WHAT: Record<string, string> = {
+  page_approved: "approved page",
+  page_rejected: "withdrew page",
+  page_pending: "put back page",
+  page_added: "added page",
+  question_answered: "answered a question",
+};
+
+export default async function Rules() {
   await requireRole("instructor");
+  const log = listEvents(60).filter((e) => WHAT[e.type]);
   return (
-    <InstructorShell active="safety">
-      <h2 className="text-lg font-bold">Supervised-only rules</h2>
-      <p className="mb-4 mt-1 max-w-3xl text-sm text-slate-600">
-        These rules run in code before the tutor searches anything or calls a model. A matching question gets the instructor-written
-        guidance below and shows up in your queue. A model cannot override them, and changing them is a code change your team reviews.
-      </p>
-      <div className="grid gap-3 lg:grid-cols-3">
-        {SAFETY_RULES.map((r) => (
-          <div key={r.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <p className="flex items-center gap-2 font-semibold">
-              <ShieldAlert className="h-4 w-4 text-red-600" /> {r.label}
-            </p>
-            <p className="mt-2 text-sm text-slate-700">{r.guidance}</p>
-            <p className="mt-3 text-xs text-slate-500">
-              Cites page {r.cite} · {r.patterns.length} trigger pattern{r.patterns.length === 1 ? "" : "s"}
-            </p>
-            <details className="mt-2 text-xs text-slate-500">
-              <summary className="cursor-pointer">Show patterns</summary>
-              <ul className="mt-1 space-y-1 font-mono">
-                {r.patterns.map((p) => (
-                  <li key={p.source} className="break-all">
-                    {p.source}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </div>
-        ))}
+    <div className="grid items-start gap-2 md:gap-3 lg:grid-cols-[7fr_4fr]">
+      <section className="sheet p-5 md:p-7">
+        <h1 className="sign text-xl">Supervised-only</h1>
+        <RuleTester />
+        <ul className="mt-6 divide-y divide-line border-t border-line">
+          {SAFETY_RULES.map((r) => (
+            <li key={r.id} className="py-4">
+              <h2 className="font-semibold">{r.label}</h2>
+              <p className="mt-1">{r.guidance}</p>
+              <p className="mt-1 text-sm text-mute">Stated on page {r.cite}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="grid gap-2 md:gap-3">
+        <section className="sheet p-5 md:p-7">
+          <h2 className="sign text-xl">Answers</h2>
+          <p className="mt-2">{aiEnabled() ? "Written by the model from approved pages" : "Quoted from approved pages. Add an API key to have them written out."}</p>
+        </section>
+        <section className="sheet p-5 md:p-7">
+          <h2 className="sign text-xl">Log</h2>
+          {log.length === 0 ? (
+            <p className="mt-2 text-mute">Nothing yet</p>
+          ) : (
+            <ol className="mt-2 divide-y divide-line">
+              {log.map((e, i) => (
+                <li key={i} className="py-2">
+                  {userById(e.actor)?.name ?? e.actor} {WHAT[e.type]} {e.type.startsWith("page") && e.detail}
+                  <span className="block text-sm text-mute">{e.at.slice(0, 16).replace("T", " ")} UTC</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </div>
-    </InstructorShell>
+    </div>
   );
 }

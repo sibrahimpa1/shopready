@@ -9,6 +9,7 @@
     "start": "next start -p 3240",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "tsx e2e/flows.mts",
     "screenshots": "tsx scripts/screenshots.ts"
   },
   "engines": {
@@ -18,8 +19,6 @@
     "@anthropic-ai/sdk": "^1.8.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^1.72.0",
     "next": "^16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
